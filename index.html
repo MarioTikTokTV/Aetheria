@@ -176,17 +176,18 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;border-top:2p
 </div></section>
 
 <section class="band" id="forum" style="background:var(--bg2)"><div class="wrap">
-<h2>Forum</h2>
-<p class="lead">Tausch dich mit anderen aus: Fundorte, Rätsel, Teams und Fehlerberichte. Mitlesen geht ohne Konto, zum Schreiben meldest du dich einmal mit GitHub an.</p>
+<div class="ahead"><h2>Forum</h2><span class="note" id="fStat"></span></div>
+<p class="lead">Alle Themen der Community, hier zum Mitlesen. Geschrieben wird auf GitHub: ein Klick führt dich direkt zum Thema.</p>
 <div class="chips" id="fCats" role="group" aria-label="Forum-Kategorie"></div>
 <div class="forum">
-<div class="panel" style="padding:16px"><h3 id="fTitle" style="margin-bottom:8px"></h3><p class="note" id="fDesc" style="margin:0 0 12px"></p><div id="fMain"><p class="note">Forum wird geladen …</p></div></div>
+<div class="panel" id="fMain"><p class="note" style="padding:16px">Themen werden geladen …</p></div>
 <div class="panel" style="padding:18px;display:grid;gap:10px;align-content:start">
-<h3>So funktioniert's</h3>
-<p style="margin:0">Jede Kategorie ist ein eigener Gesprächsfaden. Unten im Faden auf „Sign in with GitHub“ klicken, Nachricht schreiben, fertig. Markdown, Bilder und Reaktionen gehen auch.</p>
-<p style="margin:0">Du willst ein ganz eigenes Thema starten?</p>
-<a class="btn" style="justify-self:start" id="fNew" target="_blank" rel="noopener">Neues Thema eröffnen</a>
-<a class="mini" id="fAll" target="_blank" rel="noopener" style="justify-self:start">Alle Themen auf GitHub ansehen</a>
+<h3>Neues Thema</h3>
+<p style="margin:0">Wähle eine Kategorie. GitHub öffnet sich mit vorausgefülltem Titel; dort meldest du dich an und schreibst los.</p>
+<select id="fCat" aria-label="Kategorie"></select>
+<a class="btn" style="justify-self:start" id="fNew" target="_blank" rel="noopener">Thema auf GitHub eröffnen</a>
+<a class="mini" id="fAll" target="_blank" rel="noopener" style="justify-self:start">Alle Themen direkt auf GitHub</a>
+<p class="note" style="margin:0">Neue Beiträge erscheinen hier nach dem Neuladen der Seite.</p>
 </div>
 </div>
 </div></section>
@@ -292,19 +293,40 @@ document.getElementById('gPrev').addEventListener('click',()=>step(-1));document
 gal.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
 
 // ---------- Download
-// ---------- Forum (GitHub, utterances)
-const REPO='mariotiktoktv/Aetheria';
-const FC=[['Allgemein','Alles rund um Aetheria: Eindrücke, Fragen, Wünsche.'],['Fundorte & Fangen','Wo finde ich welches Animon? Tipps zum Fangen und Angeln.'],['Rätsel & Lösungen','Arenarätsel, Treibsand, Eis und Windströme. Bitte Spoiler kennzeichnen.'],['Teams & Strategie','Zeig dein Team und diskutiere Typen, Attacken und Taktiken.'],['Fehler melden','Etwas kaputt? Beschreib, wo und was passiert ist.']];
-let fi=0;const fc=document.getElementById('fCats'),fMain=document.getElementById('fMain');
-document.getElementById('fNew').href='https://github.com/'+REPO+'/issues/new';document.getElementById('fAll').href='https://github.com/'+REPO+'/issues';
-fc.innerHTML=FC.map(([c],i)=>`<button class="chip" data-f="${i}" aria-pressed="${i===fi}">${esc(c)}</button>`).join('');
-function theme(){const t=document.documentElement.dataset.theme;return t==='light'?'github-light':t==='dark'?'github-dark':'preferred-color-scheme'}
-function loadForum(){const [c,d]=FC[fi];document.getElementById('fTitle').textContent=c;document.getElementById('fDesc').textContent=d;
-  fMain.innerHTML='';const sc=document.createElement('script');sc.src='https://utteranc.es/client.js';sc.async=true;sc.crossOrigin='anonymous';
-  sc.setAttribute('repo',REPO);sc.setAttribute('issue-term','Forum: '+c);sc.setAttribute('label','forum');sc.setAttribute('theme',theme());
-  sc.onerror=()=>{fMain.innerHTML='<p class="note">Das Forum konnte nicht geladen werden. Prüfe deine Internetverbindung.</p>'};fMain.appendChild(sc)}
-fc.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;fi=+b.dataset.f;fc.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));loadForum()});
-loadForum();
+// ---------- Forum (GitHub Issues, nur lesen)
+const REPO='mariotiktoktv/Aetheria',API='https://api.github.com/repos/'+REPO;
+const FC=['Allgemein','Fundorte & Fangen','Rätsel & Lösungen','Teams & Strategie','Fehler melden'];
+let fcat='Alle',topics=[],openNo=null;const fc=document.getElementById('fCats'),fMain=document.getElementById('fMain'),fSel=document.getElementById('fCat');
+fSel.innerHTML=FC.map(c=>`<option>${esc(c)}</option>`).join('');
+const newUrl=()=>'https://github.com/'+REPO+'/issues/new?title='+encodeURIComponent('['+fSel.value+'] ');
+const fNew=document.getElementById('fNew');fNew.href=newUrl();fSel.addEventListener('change',()=>{fNew.href=newUrl()});
+document.getElementById('fAll').href='https://github.com/'+REPO+'/issues';
+const catOf=t=>{const m=/^\s*\[([^\]]+)\]/.exec(t)||/^Forum:\s*(.+)$/.exec(t);const c=m&&FC.find(x=>x.toLowerCase()===m[1].trim().toLowerCase());return c||'Sonstiges'};
+const clean=t=>t.replace(/^\s*\[[^\]]+\]\s*/,'').replace(/^Forum:\s*/,'');
+const ago=d=>{const s=(Date.now()-new Date(d))/1000;return s<3600?'vor '+Math.max(1,Math.round(s/60))+' Min.':s<86400?'vor '+Math.round(s/3600)+' Std.':s<2592000?'vor '+Math.round(s/86400)+' Tagen':new Date(d).toLocaleDateString('de-DE')};
+async function gh(path){const key='gh:'+path;try{const c=JSON.parse(sessionStorage.getItem(key)||'null');if(c&&Date.now()-c.t<120000)return c.d}catch(e){}
+  const r=await fetch(API+path,{headers:{Accept:'application/vnd.github+json'}});if(r.status===403||r.status===429)throw new Error('limit');if(!r.ok)throw new Error('http');
+  const d=await r.json();try{sessionStorage.setItem(key,JSON.stringify({t:Date.now(),d}))}catch(e){}return d}
+function chips(){const cats=['Alle',...FC,...(topics.some(t=>t.cat==='Sonstiges')?['Sonstiges']:[])];
+  fc.innerHTML=cats.map(c=>{const n=c==='Alle'?topics.length:topics.filter(t=>t.cat===c).length;return `<button class="chip" data-f="${esc(c)}" aria-pressed="${c===fcat}">${esc(c)} (${n})</button>`}).join('')}
+fc.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;fcat=b.dataset.f;openNo=null;chips();renderTopics()});
+function renderTopics(){const L=topics.filter(t=>fcat==='Alle'||t.cat===fcat);
+  if(!L.length){fMain.innerHTML=`<p class="note" style="padding:16px">Noch keine Themen${fcat==='Alle'?'':' in „'+esc(fcat)+'“'}. Eröffne das erste rechts.</p>`;return}
+  fMain.innerHTML=L.map(t=>`<div class="thread" data-no="${t.no}" tabindex="0" role="button"><small>${esc(t.cat)}</small><b></b><small><span class="who"></span> · ${t.n} ${t.n===1?'Antwort':'Antworten'} · ${ago(t.upd)}</small></div>`).join('');
+  fMain.querySelectorAll('.thread').forEach((el,i)=>{el.querySelector('b').textContent=L[i].title;el.querySelector('.who').textContent=L[i].user})}
+async function openTopic(no){openNo=no;const t=topics.find(x=>x.no===no);
+  fMain.innerHTML=`<div style="padding:16px"><button class="mini" id="fBack">← Alle Themen</button><span class="tag" style="margin-left:8px">${esc(t.cat)}</span><h3 style="margin-top:8px" id="thT"></h3><div id="thPosts"><p class="note">Beiträge werden geladen …</p></div><a class="btn" style="margin-top:14px" target="_blank" rel="noopener" id="thGo">Auf GitHub antworten</a></div>`;
+  fMain.querySelector('#thT').textContent=t.title;const go=fMain.querySelector('#thGo');if(/^https:\/\/github\.com\//.test(t.url))go.href=t.url;
+  let cs=[];try{if(t.n)cs=await gh('/issues/'+no+'/comments?per_page=100')}catch(e){}
+  if(openNo!==no)return;const posts=[{user:t.user,date:t.created,body:t.body},...cs.map(c=>({user:c.user&&c.user.login||'Jemand',date:c.created_at,body:c.body||''}))];
+  const box=fMain.querySelector('#thPosts');box.innerHTML=posts.map(()=>'<div class="post"><span class="who"></span> <span class="when"></span><p></p></div>').join('');
+  box.querySelectorAll('.post').forEach((el,i)=>{el.querySelector('.who').textContent=posts[i].user;el.querySelector('.when').textContent=ago(posts[i].date);el.querySelector('p').textContent=posts[i].body.trim()||'(ohne Text)'})}
+fMain.addEventListener('click',e=>{const t=e.target.closest('[data-no]');if(t){openTopic(+t.dataset.no);return}if(e.target.id==='fBack'){openNo=null;renderTopics()}});
+fMain.addEventListener('keydown',e=>{if(e.key==='Enter'){const t=e.target.closest('[data-no]');if(t)openTopic(+t.dataset.no)}});
+(async()=>{try{const d=await gh('/issues?state=open&sort=updated&per_page=100');
+   topics=d.filter(i=>!i.pull_request).map(i=>({no:i.number,title:clean(i.title)||'(ohne Titel)',cat:catOf(i.title),user:i.user&&i.user.login||'Jemand',n:i.comments,upd:i.updated_at,created:i.created_at,body:i.body||'',url:i.html_url}));
+   document.getElementById('fStat').textContent=topics.length+' Themen · '+topics.reduce((a,t)=>a+t.n+1,0)+' Beiträge';chips();renderTopics()}
+ catch(e){chips();fMain.innerHTML='<p class="note" style="padding:16px">'+(e.message==='limit'?'GitHub hat gerade zu viele Abrufe von deinem Netz gezählt. In einer Stunde geht es wieder, die Themen findest du solange direkt auf GitHub.':'Die Themen konnten nicht geladen werden. Du findest sie direkt auf GitHub.')+'</p>'}})();
 }
 </script>
 </body>
