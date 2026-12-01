@@ -2556,54 +2556,54 @@ Object.assign(SCRIPTS,{
 });
 
 // =============== MEHRSPIELER: Online-Welt (öffentlich ohne Code oder privater Raum), Duelle mit je 3 Animon ===============
-// Technik: Alle Spieler eines Raums verbinden sich mit einem festen PeerJS-Namen. Wer zuerst da ist, wird Vermittler (Hub)
-// und leitet Nachrichten weiter. Fällt der Vermittler weg, übernimmt automatisch der nächste Spieler.
-const PUBLIC_ROOM='welt';
-const Net={on:false,room:'',myId:'',isHub:false,peer:null,hubPeer:null,conn:null,clients:{},bc:null,others:{},status:'',box:{},waiters:{},ready:false,gen:0,
+// Technik: Jeder Spieler belegt einen freien Platz 'aetheria-<raum>-<n>' (n=0..23) beim PeerJS-Dienst und verbindet sich
+// direkt mit allen anderen Plätzen (jeder Spieler mit jedem). Kein zentraler Vermittler – ein abgestürzter Tab blockiert nichts.
+const PUBLIC_ROOM='welt',NET_SLOTS=24;
+const Net={on:false,room:'',myId:'',slot:-1,peer:null,conns:{},pending:{},bc:null,others:{},status:'',box:{},waiters:{},ready:false,gen:0,probeT:0,
   async loadLib(){if(window.Peer)return true;for(const u of ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js']){
       try{await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=u;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});if(window.Peer)return true}catch(e){}}return false},
   localTest(){return /[?&]mpbc=1/.test(location.search)&&typeof BroadcastChannel!=='undefined'},
   isPublic(){return this.room===PUBLIC_ROOM},
   roomLabel(){return this.isPublic()?'Öffentlich':'Raum '+this.room},
   count(){return Object.keys(this.others).length},
-  // Raum betreten (öffentlich: PUBLIC_ROOM, privat: 4-stelliger Code)
+  sid(k){return 'aetheria-'+this.room+'-'+k},
   join(room){this.leave(true);this.on=true;this.room=room;this.status='Verbinde …';const gen=++this.gen;
     if(this.localTest()){this.myId='p'+Math.random().toString(36).slice(2,9);const bc=this.bc=new BroadcastChannel('aetheria-'+room);
       bc.onmessage=e=>{const d=e.data;if(!d||d.from===this.myId)return;if(d.to&&d.to!==this.myId)return;this.recv(d)};
       this.ready=true;this.status='online';setTimeout(()=>{this.send({t:'hello'});netPos()},50);return Promise.resolve(true)}
-    return new Promise(async res=>{
-      if(!await this.loadLib()){this.fail('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet?).');return res(false)}
-      if(gen!==this.gen)return res(false);
-      const p=this.peer=new Peer({debug:0});let done=false;const fin=v=>{if(!done){done=true;res(v)}};
-      p.on('open',id=>{this.myId=id;this.claimHub(gen).then(fin)});
-      p.on('error',e=>{if(e.type==='peer-unavailable'){if(!this.isHub&&gen===this.gen)this.retryHub(gen);return}
-        if(!this.ready){this.fail('Verbindungsfehler: '+e.type);fin(false)}});
-      p.on('disconnected',()=>{try{p.reconnect()}catch(e){}});
-      setTimeout(()=>{if(!this.ready){this.fail('Zeitüberschreitung – keine Verbindung zum Vermittlungsdienst.');fin(false)}},20000)})},
-  // Versuchen, Vermittler zu werden; ist der Name vergeben, als Teilnehmer verbinden
-  claimHub(gen){return new Promise(res=>{if(gen!==this.gen)return res(false);
-    const hp=new Peer('aetheria-'+this.room,{debug:0});let decided=false;
-    hp.on('open',()=>{if(decided)return;decided=true;if(gen!==this.gen){hp.destroy();return res(false)}
-      this.hubPeer=hp;this.isHub=true;this.ready=true;this.status='online';this.others={};
-      hp.on('connection',c=>this.attachClient(c));hp.on('disconnected',()=>{try{hp.reconnect()}catch(e){}});
-      setTimeout(netPos,100);res(true)});
-    hp.on('error',e=>{if(decided)return;decided=true;try{hp.destroy()}catch(x){}
-      if(e.type==='unavailable-id'){this.connectHub(gen);res(true)}else{this.fail('Verbindungsfehler: '+e.type);res(false)}})})},
-  connectHub(gen){if(gen!==this.gen)return;const c=this.peer.connect('aetheria-'+this.room,{reliable:true,serialization:'json'});
-    c.on('open',()=>{if(gen!==this.gen){c.close();return}this.conn=c;this.isHub=false;this.ready=true;this.status='online';this.send({t:'hello'});netPos()});
-    c.on('data',d=>this.recv(d));
-    c.on('close',()=>{if(this.conn===c)this.hubLost(gen)});c.on('error',()=>{if(this.conn===c)this.hubLost(gen)})},
-  hubLost(gen){this.conn=null;this.dropAll();if(gen===this.gen&&this.on)this.retryHub(gen)},
-  retryHub(gen){this.status='Verbindung wird neu aufgebaut …';setTimeout(()=>{if(gen===this.gen&&this.on&&!this.isHub&&!this.conn)this.claimHub(gen)},600+Math.random()*2200)},
-  attachClient(c){c.on('open',()=>{this.clients[c.peer]=c});
-    c.on('data',d=>{d.from=c.peer;this.route(d,c.peer)});
-    const gone=()=>{if(!this.clients[c.peer])return;delete this.clients[c.peer];const o={t:'leave',from:c.peer};this.route(o,c.peer)};
+    return (async()=>{
+      if(!await this.loadLib()){this.fail('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet?).');return false}
+      for(let k=0;k<NET_SLOTS;k++){if(gen!==this.gen)return false;
+        const r=await this.tryClaim(k);
+        if(r==='ok'){if(gen!==this.gen){try{this.peer.destroy()}catch(e){}return false}this.slot=k;this.ready=true;this.status='online';this.setupPeer(gen);this.probe(gen);
+          this.probeT=setInterval(()=>this.probe(gen),4000);setTimeout(netPos,200);return true}
+        if(r!=='taken'){this.fail('Verbindungsfehler: '+r);return false}}
+      this.fail('Der Raum ist voll ('+NET_SLOTS+' Spieler).');return false})()},
+  tryClaim(k){return new Promise(res=>{const p=new Peer(this.sid(k),{debug:0});let done=false;const fin=v=>{if(done)return;done=true;if(v==='ok'){this.peer=p;this.myId=p.id}else try{p.destroy()}catch(e){}res(v)};
+    p.on('open',()=>fin('ok'));p.on('error',e=>fin(e.type==='unavailable-id'?'taken':e.type));setTimeout(()=>fin('Zeitüberschreitung'),12000)})},
+  setupPeer(gen){const p=this.peer;
+    p.on('connection',c=>this.attach(c,gen));
+    p.on('error',e=>{if(e.type==='peer-unavailable'){const m=/peer\s+(\S+)/i.exec(e.message||'');if(m)delete this.pending[m[1]];return}
+      if(e.type==='unavailable-id'){this.rejoin(gen)}});
+    p.on('disconnected',()=>{if(gen!==this.gen)return;this.status='Verbindung unterbrochen …';setTimeout(()=>{if(gen===this.gen&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch(e){}},1000)});
+    p.on('open',()=>{if(gen===this.gen)this.status='online'});
+    p.on('close',()=>{if(gen===this.gen&&this.on)this.rejoin(gen)})},
+  rejoin(gen){if(gen!==this.gen)return;const room=this.room;setTimeout(()=>{if(gen===this.gen&&this.on)this.join(room)},1500+Math.random()*1500)},
+  // Alle niedrigeren Plätze anfragen (der höhere Platz baut die Verbindung auf, damit es keine doppelten gibt)
+  probe(gen){if(gen!==this.gen||!this.peer||this.peer.disconnected)return;
+    for(let j=0;j<NET_SLOTS;j++){if(j===this.slot)continue;const id=this.sid(j);if(this.conns[id]||this.pending[id])continue;
+      if(j>this.slot&&!this.others[id])continue;
+      this.pending[id]=1;let c;try{c=this.peer.connect(id,{reliable:true,serialization:'json'})}catch(e){delete this.pending[id];continue}
+      this.attach(c,gen);setTimeout(()=>{if(this.pending[id]&&!c.open){delete this.pending[id];try{c.close()}catch(e){}}},8000)}},
+  attach(c,gen){c.on('open',()=>{delete this.pending[c.peer];if(gen!==this.gen){c.close();return}const old=this.conns[c.peer];this.conns[c.peer]=c;if(old&&old!==c)try{old.close()}catch(e){}
+      try{c.send({t:'hello',from:this.myId})}catch(e){}netPos()});
+    c.on('data',d=>{if(!d)return;d.from=c.peer;this.recv(d)});
+    const gone=()=>{delete this.pending[c.peer];if(this.conns[c.peer]===c){delete this.conns[c.peer];this.playerGone(c.peer)}};
     c.on('close',gone);c.on('error',gone)},
-  // Vermittler: Nachricht zustellen (an einen Spieler oder an alle außer dem Absender)
-  route(d,except){if(d.to){if(d.to===this.myId){this.recv(d);return}const c=this.clients[d.to];if(c&&c.open)c.send(d);return}
-    if(d.from!==this.myId)this.recv(d);for(const id in this.clients){if(id===except)continue;const c=this.clients[id];if(c.open)try{c.send(d)}catch(e){}}},
   send(o){if(!this.on||!this.ready)return;o.from=this.myId;if(!o.to&&Duel.peer&&/^(ev|act|sw|duelTeam|duelAns|duelCancel)$/.test(o.t))o.to=Duel.peer;
-    try{if(this.bc)this.bc.postMessage(o);else if(this.isHub)this.route(o,null);else if(this.conn&&this.conn.open)this.conn.send(o)}catch(e){}},
+    try{if(this.bc){this.bc.postMessage(o);return}
+      if(o.to){const c=this.conns[o.to];if(c&&c.open)c.send(o);return}
+      for(const id in this.conns){const c=this.conns[id];if(c.open)try{c.send(o)}catch(e){}}}catch(e){}},
   recv(d){if(!d||!d.t||!d.from||d.from===this.myId)return;
     if(d.t==='hello'){netPos();return}
     if(d.t==='pos'){const known=!!this.others[d.from];const o=this.others[d.from]=this.others[d.from]||{id:d.from};const moved=o.map!==d.map;Object.assign(o,d,{seen:performance.now()});delete o.t;
@@ -2614,13 +2614,12 @@ const Net={on:false,room:'',myId:'',isHub:false,peer:null,hubPeer:null,conn:null
     const w=this.waiters[d.t];if(w&&w.length){w.shift()(d);return}(this.box[d.t]=this.box[d.t]||[]).push(d)},
   wait(t){const b=this.box[t];if(b&&b.length)return Promise.resolve(b.shift());if(!this.ready)return Promise.resolve(null);return new Promise(res=>(this.waiters[t]=this.waiters[t]||[]).push(res))},
   playerGone(id){const o=this.others[id];if(!o)return;delete this.others[id];netBanner((o.name||'Ein Spieler')+' ist offline.');if(Duel.peer===id)this.abortWaits()},
-  dropAll(){const had=Duel.peer&&this.others[Duel.peer];this.others={};if(had||Duel.peer)this.abortWaits()},
   abortWaits(){for(const t in this.waiters){this.waiters[t].forEach(r=>r(null));this.waiters[t]=[]}},
-  prune(){const now=performance.now();for(const id in this.others)if(now-this.others[id].seen>7000)this.playerGone(id)},
-  fail(msg){this.status=msg;this.leave(true);this.status=msg},
-  leave(silent){this.gen++;try{if(this.ready&&!silent)this.send({t:'leave'})}catch(e){}
-    try{this.conn&&this.conn.close()}catch(e){}try{this.hubPeer&&this.hubPeer.destroy()}catch(e){}try{this.peer&&this.peer.destroy()}catch(e){}try{this.bc&&this.bc.close()}catch(e){}
-    this.abortWaits();Object.assign(this,{on:false,ready:false,isHub:false,peer:null,hubPeer:null,conn:null,clients:{},bc:null,others:{},box:{},waiters:{}})}};
+  prune(){const now=performance.now();for(const id in this.others)if(now-this.others[id].seen>7000){const c=this.conns[id];if(c)try{c.close()}catch(e){}delete this.conns[id];this.playerGone(id)}},
+  fail(msg){this.leave(true);this.status=msg},
+  leave(silent){this.gen++;try{if(this.ready&&!silent)this.send({t:'leave'})}catch(e){}clearInterval(this.probeT);
+    for(const id in this.conns)try{this.conns[id].close()}catch(e){}try{this.peer&&this.peer.destroy()}catch(e){}try{this.bc&&this.bc.close()}catch(e){}
+    this.abortWaits();Object.assign(this,{on:false,ready:false,slot:-1,peer:null,conns:{},pending:{},bc:null,others:{},box:{},waiters:{}})}};
 const Duel={active:0,peer:null};
 let lastPosSent=0;
 function netPos(){if(!Net.on||!Net.ready||!G||!world.map)return;lastPosSent=performance.now();Net.send({t:'pos',name:G.name,look:G.look||'player',map:world.map.id,x:G.x,y:G.y,dir:G.dir,busy:!!(B||Duel.active)})}
@@ -2656,7 +2655,7 @@ async function mpMenuInner(){
     else await say('Raum konnte nicht erstellt werden. '+(Net.status||''));titleScreen();return}
   const code=await digitEntry(4);if(!code){titleScreen();return}
   const ok=await waitLayer('Verbinde mit Raum '+code+' …',Net.join(code));
-  if(ok)await say(Net.isHub?'Raum '+code+' ist noch leer – du bist der Erste. Wer den Code eingibt, kommt dazu.':'Verbunden mit Raum '+code+'! Wähle jetzt deinen Spielstand.');
+  if(ok)await say('Verbunden mit Raum '+code+'! Alle, die diesen Code eingeben, siehst du in der Welt. Wähle jetzt deinen Spielstand.');
   else await say(Net.status||'Verbindung fehlgeschlagen.');
   titleScreen()}
 
