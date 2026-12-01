@@ -2285,7 +2285,7 @@ function demoEnd(){return new Promise(res=>{let t=0;Audio_.play('blossom',true);
     txt('A: weiter erkunden',W/2,H-40,20,'#9fc','center')},update(){t++;if(t>60&&take('a')){popLayer(L);res()}}};pushLayer(L)}).then(()=>{if(world.map.music)Audio_.play(world.map.music,true)})}
 
 // ---------- Titel & Intro
-function titleScreen(){let i=0,t=0;const opts=(hasSave()?['Fortsetzen','Neues Spiel']:['Neues Spiel']).concat(Net.on?[]:['Zu zweit spielen']).concat(typeof debugEvoMenu==='function'?['Debug: Entwicklungen']:[]);
+function titleScreen(){let i=0,t=0;const opts=(hasSave()?['Fortsetzen','Neues Spiel']:['Neues Spiel']).concat([Net.on?'Online beenden':'Online spielen']).concat(typeof debugEvoMenu==='function'?['Debug: Entwicklungen']:[]);
   const L={full:1,draw(){t++;const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b1a2a');g.addColorStop(1,'#123a3a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
       ctx.save();ctx.globalCompositeOperation='lighter';for(let k=0;k<60;k++){const x=(k*97+t*.3*(k%3+1))%W,y=(k*53)%H;ctx.fillStyle=`rgba(122,242,230,${.15+.15*Math.sin(t/30+k)})`;ctx.fillRect(x,y,3,3)}ctx.restore();
       const hero=SP['Nyxling'];ctx.globalAlpha=.9;monImg(SP['Astralux'],W-430,60,400,true,.35);monImg(hero,W-330,200,260,true,1);ctx.globalAlpha=1;
@@ -2293,10 +2293,10 @@ function titleScreen(){let i=0,t=0;const opts=(hasSave()?['Fortsetzen','Neues Sp
       const cy=150+Math.sin(t/40)*8;ctx.save();ctx.translate(170,cy);ctx.fillStyle='#2fb8c4';ctx.beginPath();ctx.moveTo(0,-60);ctx.lineTo(28,0);ctx.lineTo(0,60);ctx.lineTo(-28,0);ctx.closePath();ctx.fill();ctx.fillStyle='#7af2e6';ctx.beginPath();ctx.moveTo(0,-60);ctx.lineTo(-28,0);ctx.lineTo(0,10);ctx.closePath();ctx.fill();ctx.restore();
       txt('AETHERIA',240,170,92,'#e9fffb','left');txt('Echoes of the Core',246,218,34,'#e6c46a','left');
       opts.forEach((o,k)=>{txt(o,300,330+k*56,30,k===i?'#f4f1e8':'#8fb0b0');if(k===i)cursor(270,320+k*56)});
-      if(Net.on)txt('Online · Raum '+Net.code+' · '+(Net.conn?'verbunden'+(Net.other?' mit '+Net.other.name:''):Net.status),W/2,H-56,18,Net.conn?'#7f7':'#e6c46a','center');
+      if(Net.on||Net.status)txt(netStatusLine(),W/2,H-56,18,Net.ready?'#7f7':'#e6c46a','center');
       txt('Steuerung: Pfeiltasten/WASD · Z/Leertaste = A · X = B · Esc/M = Menü · Shift = Rennen · Controller & Touch',W/2,H-24,16,'#8fb0b0','center',false)},
     update(){if(nav('up'))i=(i+opts.length-1)%opts.length;if(nav('down'))i=(i+1)%opts.length;
-      if(take('a')){Audio_.unlock();Audio_.sfx('ok');popLayer(L);if(opts[i]==='Zu zweit spielen'){runScriptFn(mpMenu);return}if(opts[i]==='Debug: Entwicklungen'){titleScreen();debugEvoMenu();return}if(opts[i]==='Fortsetzen'){loadGame();loadMap(G.map,G.x,G.y,G.dir);fadeIn();if(G.migNote){const t=G.migNote;delete G.migNote;runScriptFn(()=>say(t))}}else runScriptFn(intro)}}};
+      if(take('a')){Audio_.unlock();Audio_.sfx('ok');popLayer(L);if(opts[i]==='Online spielen'||opts[i]==='Online beenden'){runScriptFn(mpMenu);return}if(opts[i]==='Debug: Entwicklungen'){titleScreen();debugEvoMenu();return}if(opts[i]==='Fortsetzen'){loadGame();loadMap(G.map,G.x,G.y,G.dir);fadeIn();if(G.migNote){const t=G.migNote;delete G.migNote;runScriptFn(()=>say(t))}}else runScriptFn(intro)}}};
   pushLayer(L);Audio_.play('lab')}
 async function intro(){newGame();
   const bgL={full:1,draw(){ctx.fillStyle='#0b1a20';ctx.fillRect(0,0,W,H);const t=performance.now()/1000;ctx.save();ctx.translate(W/2,190+Math.sin(t)*6);
@@ -2555,73 +2555,111 @@ Object.assign(SCRIPTS,{
    if(G.badges.includes('Marina'))await say('Du kannst übrigens auch vom Floß aus angeln.','Fischer Ole')},
 });
 
-// =============== MEHRSPIELER: Online zu zweit (Raum-Code, PeerJS), Duelle mit je 3 Animon ===============
-const Net={on:false,role:null,code:'',peer:null,conn:null,bc:null,other:null,status:'',box:{},waiters:{},
+// =============== MEHRSPIELER: Online-Welt (öffentlich ohne Code oder privater Raum), Duelle mit je 3 Animon ===============
+// Technik: Alle Spieler eines Raums verbinden sich mit einem festen PeerJS-Namen. Wer zuerst da ist, wird Vermittler (Hub)
+// und leitet Nachrichten weiter. Fällt der Vermittler weg, übernimmt automatisch der nächste Spieler.
+const PUBLIC_ROOM='welt';
+const Net={on:false,room:'',myId:'',isHub:false,peer:null,hubPeer:null,conn:null,clients:{},bc:null,others:{},status:'',box:{},waiters:{},ready:false,gen:0,
   async loadLib(){if(window.Peer)return true;for(const u of ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js']){
       try{await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=u;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});if(window.Peer)return true}catch(e){}}return false},
   localTest(){return /[?&]mpbc=1/.test(location.search)&&typeof BroadcastChannel!=='undefined'},
-  // Gastgeber: Raum mit Code öffnen
-  host(code){this.reset();this.on=true;this.role='host';this.code=code;this.status='Warte auf Mitspieler …';
-    if(this.localTest()){this.bcOpen();return Promise.resolve(true)}
-    return new Promise(async res=>{if(!await this.loadLib()){this.fail('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet?).');return res(false)}
-      const p=this.peer=new Peer('aetheria-'+code,{debug:0});
-      p.on('open',()=>res(true));
-      p.on('connection',c=>{if(this.conn){try{c.close()}catch(e){}return}this.attach(c)});
-      p.on('error',e=>{if(e.type==='unavailable-id'){this.fail('Dieser Raum-Code ist schon vergeben.');res(false)}else if(!this.conn){this.fail('Verbindungsfehler: '+e.type);res(false)}})})},
-  // Mitspieler: Raum beitreten
-  join(code){this.reset();this.on=true;this.role='guest';this.code=code;this.status='Verbinde …';
-    if(this.localTest()){this.bcOpen();return new Promise(res=>{const t0=performance.now();const iv=setInterval(()=>{if(this.conn){clearInterval(iv);res(true)}else if(performance.now()-t0>8000){clearInterval(iv);this.fail('Raum nicht gefunden.');res(false)}},100)})}
-    return new Promise(async res=>{if(!await this.loadLib()){this.fail('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet?).');return res(false)}
+  isPublic(){return this.room===PUBLIC_ROOM},
+  roomLabel(){return this.isPublic()?'Öffentlich':'Raum '+this.room},
+  count(){return Object.keys(this.others).length},
+  // Raum betreten (öffentlich: PUBLIC_ROOM, privat: 4-stelliger Code)
+  join(room){this.leave(true);this.on=true;this.room=room;this.status='Verbinde …';const gen=++this.gen;
+    if(this.localTest()){this.myId='p'+Math.random().toString(36).slice(2,9);const bc=this.bc=new BroadcastChannel('aetheria-'+room);
+      bc.onmessage=e=>{const d=e.data;if(!d||d.from===this.myId)return;if(d.to&&d.to!==this.myId)return;this.recv(d)};
+      this.ready=true;this.status='online';setTimeout(()=>{this.send({t:'hello'});netPos()},50);return Promise.resolve(true)}
+    return new Promise(async res=>{
+      if(!await this.loadLib()){this.fail('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet?).');return res(false)}
+      if(gen!==this.gen)return res(false);
       const p=this.peer=new Peer({debug:0});let done=false;const fin=v=>{if(!done){done=true;res(v)}};
-      p.on('open',()=>{const c=p.connect('aetheria-'+code,{reliable:true,serialization:'json'});this.attach(c,()=>fin(true))});
-      p.on('error',e=>{this.fail(e.type==='peer-unavailable'?'Raum '+code+' nicht gefunden.':'Verbindungsfehler: '+e.type);fin(false)});
-      setTimeout(()=>{if(!this.conn){this.fail('Zeitüberschreitung – Raum nicht erreichbar.');fin(false)}},15000)})},
-  attach(c,onOpen){const ok=()=>{this.conn=c;this.status='verbunden';this.hello();onOpen&&onOpen()};if(c.open)ok();else c.on('open',ok);
-    c.on('data',d=>this.recv(typeof d==='string'?JSON.parse(d):d));c.on('close',()=>this.lost());c.on('error',()=>this.lost())},
-  bcOpen(){const bc=this.bc=new BroadcastChannel('aetheria-'+this.code);bc.onmessage=e=>{const d=e.data;if(d.from===this.role)return;
-      if(!this.conn&&d.t==='hello'){this.conn={bc:1};this.status='verbunden';if(this.role==='host')this.hello()}this.recv(d)};
-    if(this.role==='guest')this.hello()},
-  hello(){this.send({t:'hello',name:G?G.name:'',ver:'0.5'});netPos()},
-  send(o){if(!this.on)return;try{if(this.bc){o.from=this.role;this.bc.postMessage(o)}else if(this.conn&&this.conn.open)this.conn.send(o)}catch(e){}},
-  recv(d){if(!d||!d.t)return;
-    if(d.t==='hello'){if(d.name)this.other=Object.assign(this.other||{},{name:d.name});netBanner((d.name||'Mitspieler')+' ist verbunden.');netPos();return}
-    if(d.t==='pos'){const o=this.other=this.other||{};const first=!o.map||o.map!==d.map;Object.assign(o,d);if(first||o.px===undefined){o.px=d.x*TS;o.py=d.y*TS}return}
-    if(d.t==='bye'){this.lost();return}
+      p.on('open',id=>{this.myId=id;this.claimHub(gen).then(fin)});
+      p.on('error',e=>{if(e.type==='peer-unavailable'){if(!this.isHub&&gen===this.gen)this.retryHub(gen);return}
+        if(!this.ready){this.fail('Verbindungsfehler: '+e.type);fin(false)}});
+      p.on('disconnected',()=>{try{p.reconnect()}catch(e){}});
+      setTimeout(()=>{if(!this.ready){this.fail('Zeitüberschreitung – keine Verbindung zum Vermittlungsdienst.');fin(false)}},20000)})},
+  // Versuchen, Vermittler zu werden; ist der Name vergeben, als Teilnehmer verbinden
+  claimHub(gen){return new Promise(res=>{if(gen!==this.gen)return res(false);
+    const hp=new Peer('aetheria-'+this.room,{debug:0});let decided=false;
+    hp.on('open',()=>{if(decided)return;decided=true;if(gen!==this.gen){hp.destroy();return res(false)}
+      this.hubPeer=hp;this.isHub=true;this.ready=true;this.status='online';this.others={};
+      hp.on('connection',c=>this.attachClient(c));hp.on('disconnected',()=>{try{hp.reconnect()}catch(e){}});
+      setTimeout(netPos,100);res(true)});
+    hp.on('error',e=>{if(decided)return;decided=true;try{hp.destroy()}catch(x){}
+      if(e.type==='unavailable-id'){this.connectHub(gen);res(true)}else{this.fail('Verbindungsfehler: '+e.type);res(false)}})})},
+  connectHub(gen){if(gen!==this.gen)return;const c=this.peer.connect('aetheria-'+this.room,{reliable:true,serialization:'json'});
+    c.on('open',()=>{if(gen!==this.gen){c.close();return}this.conn=c;this.isHub=false;this.ready=true;this.status='online';this.send({t:'hello'});netPos()});
+    c.on('data',d=>this.recv(d));
+    c.on('close',()=>{if(this.conn===c)this.hubLost(gen)});c.on('error',()=>{if(this.conn===c)this.hubLost(gen)})},
+  hubLost(gen){this.conn=null;this.dropAll();if(gen===this.gen&&this.on)this.retryHub(gen)},
+  retryHub(gen){this.status='Verbindung wird neu aufgebaut …';setTimeout(()=>{if(gen===this.gen&&this.on&&!this.isHub&&!this.conn)this.claimHub(gen)},600+Math.random()*2200)},
+  attachClient(c){c.on('open',()=>{this.clients[c.peer]=c});
+    c.on('data',d=>{d.from=c.peer;this.route(d,c.peer)});
+    const gone=()=>{if(!this.clients[c.peer])return;delete this.clients[c.peer];const o={t:'leave',from:c.peer};this.route(o,c.peer)};
+    c.on('close',gone);c.on('error',gone)},
+  // Vermittler: Nachricht zustellen (an einen Spieler oder an alle außer dem Absender)
+  route(d,except){if(d.to){if(d.to===this.myId){this.recv(d);return}const c=this.clients[d.to];if(c&&c.open)c.send(d);return}
+    if(d.from!==this.myId)this.recv(d);for(const id in this.clients){if(id===except)continue;const c=this.clients[id];if(c.open)try{c.send(d)}catch(e){}}},
+  send(o){if(!this.on||!this.ready)return;o.from=this.myId;if(!o.to&&Duel.peer&&/^(ev|act|sw|duelTeam|duelAns|duelCancel)$/.test(o.t))o.to=Duel.peer;
+    try{if(this.bc)this.bc.postMessage(o);else if(this.isHub)this.route(o,null);else if(this.conn&&this.conn.open)this.conn.send(o)}catch(e){}},
+  recv(d){if(!d||!d.t||!d.from||d.from===this.myId)return;
+    if(d.t==='hello'){netPos();return}
+    if(d.t==='pos'){const known=!!this.others[d.from];const o=this.others[d.from]=this.others[d.from]||{id:d.from};const moved=o.map!==d.map;Object.assign(o,d,{seen:performance.now()});delete o.t;
+      if(moved||o.px===undefined){o.px=d.x*TS;o.py=d.y*TS}if(!known){netBanner((d.name||'Jemand')+' ist online.');netPos()}return}
+    if(d.t==='leave'){this.playerGone(d.from);return}
     if(d.t==='duelReq'){onDuelRequest(d);return}
+    if(Duel.peer&&d.from!==Duel.peer&&/^(ev|act|sw|duelTeam|duelAns|duelCancel)$/.test(d.t))return;
     const w=this.waiters[d.t];if(w&&w.length){w.shift()(d);return}(this.box[d.t]=this.box[d.t]||[]).push(d)},
-  wait(t){const b=this.box[t];if(b&&b.length)return Promise.resolve(b.shift());if(!this.conn)return Promise.resolve(null);return new Promise(res=>(this.waiters[t]=this.waiters[t]||[]).push(res))},
-  lost(){if(!this.conn)return;this.conn=null;netBanner(((this.other&&this.other.name)||'Mitspieler')+' hat die Verbindung getrennt.');this.other=null;this.status='Warte auf Mitspieler …';
-    for(const t in this.waiters){this.waiters[t].forEach(r=>r(null));this.waiters[t]=[]}},
-  fail(msg){this.status=msg;this.on=false;try{this.peer&&this.peer.destroy()}catch(e){}this.peer=null},
-  reset(){try{this.peer&&this.peer.destroy()}catch(e){}try{this.bc&&this.bc.close()}catch(e){}Object.assign(this,{peer:null,conn:null,bc:null,other:null,box:{},waiters:{}})}};
-const Duel={active:0};
+  wait(t){const b=this.box[t];if(b&&b.length)return Promise.resolve(b.shift());if(!this.ready)return Promise.resolve(null);return new Promise(res=>(this.waiters[t]=this.waiters[t]||[]).push(res))},
+  playerGone(id){const o=this.others[id];if(!o)return;delete this.others[id];netBanner((o.name||'Ein Spieler')+' ist offline.');if(Duel.peer===id)this.abortWaits()},
+  dropAll(){const had=Duel.peer&&this.others[Duel.peer];this.others={};if(had||Duel.peer)this.abortWaits()},
+  abortWaits(){for(const t in this.waiters){this.waiters[t].forEach(r=>r(null));this.waiters[t]=[]}},
+  prune(){const now=performance.now();for(const id in this.others)if(now-this.others[id].seen>7000)this.playerGone(id)},
+  fail(msg){this.status=msg;this.leave(true);this.status=msg},
+  leave(silent){this.gen++;try{if(this.ready&&!silent)this.send({t:'leave'})}catch(e){}
+    try{this.conn&&this.conn.close()}catch(e){}try{this.hubPeer&&this.hubPeer.destroy()}catch(e){}try{this.peer&&this.peer.destroy()}catch(e){}try{this.bc&&this.bc.close()}catch(e){}
+    this.abortWaits();Object.assign(this,{on:false,ready:false,isHub:false,peer:null,hubPeer:null,conn:null,clients:{},bc:null,others:{},box:{},waiters:{}})}};
+const Duel={active:0,peer:null};
 let lastPosSent=0;
-function netPos(){if(!Net.on||!Net.conn||!G||!world.map)return;lastPosSent=performance.now();Net.send({t:'pos',name:G.name,look:G.look||'player',map:world.map.id,x:G.x,y:G.y,dir:G.dir})}
-setInterval(()=>{if(Net.on&&Net.conn&&performance.now()-lastPosSent>1000)netPos()},500);
+function netPos(){if(!Net.on||!Net.ready||!G||!world.map)return;lastPosSent=performance.now();Net.send({t:'pos',name:G.name,look:G.look||'player',map:world.map.id,x:G.x,y:G.y,dir:G.dir,busy:!!(B||Duel.active)})}
+setInterval(()=>{if(Net.on&&Net.ready){if(performance.now()-lastPosSent>1000)netPos();Net.prune()}},500);
+addEventListener('beforeunload',()=>{if(Net.on)Net.leave()});
 function netBanner(t){if(world&&world.map)world.banner={t,until:performance.now()+3000};else Net.status=t}
-function nearOther(){const o=Net.other;return !!(Net.conn&&o&&world.map&&o.map===world.map.id&&Math.abs(o.x-G.x)+Math.abs(o.y-G.y)<=2&&!o.busy)}
-function netDraws(draws,cx,cy,m){const o=Net.other;if(!Net.conn||!o||o.map!==m.id)return;
-  const tx=o.x*TS,ty=o.y*TS,dx=tx-o.px,dy=ty-o.py,d=Math.hypot(dx,dy);
-  if(d>TS*3){o.px=tx;o.py=ty}else if(d>0){const st=Math.min(d,Math.max(3.6,d*.2));o.px+=dx/d*st;o.py+=dy/d*st}
-  const walking=d>1,fr=walking?(Math.floor(world.anim/8)%2?1:2):0;
-  draws.push({y:o.py+TS,f:()=>{ctx.globalAlpha=.92;charSprite(o.look||'player',o.dir||'down',fr,o.px-cx,o.py+TS-24*SC-cy+2);ctx.globalAlpha=1;
-    const nx=o.px-cx+TS/2,ny=o.py-cy-30;ctx.font='700 15px '+FONT;const w=ctx.measureText(o.name||'').width+16;ctx.fillStyle='rgba(14,34,40,.85)';rr(nx-w/2,ny-16,w,22,8);ctx.fill();txt(o.name||'?',nx,ny,15,'#7af2e6','center',true,false);
-    if(nearOther()&&!LAYERS.length){txt('A: Duell',nx,ny-22,14,'#e6c46a','center')}}})}
-function netHud(){if(!Net.on)return;const t='Online · Raum '+Net.code+(Net.conn?' · '+((Net.other&&Net.other.name)||'Mitspieler')+(Net.other&&Net.other.map&&world.map&&Net.other.map!==world.map.id?' ('+((MAPS[Net.other.map]||{}).name||'unterwegs')+')':''):' · wartet …');
-  ctx.font='700 14px '+FONT;const w=ctx.measureText(t).width+24;ctx.fillStyle='rgba(14,34,40,.8)';rr(W-w-12,H-36,w,26,10);ctx.fill();txt(t,W-24,H-18,14,Net.conn?'#7af2e6':'#e6c46a','right',true,false)}
+function nearOther(){if(!Net.ready||!world.map||!G)return null;let best=null,bd=99;
+  for(const id in Net.others){const o=Net.others[id];if(o.map!==world.map.id||o.busy)continue;const d=Math.abs(o.x-G.x)+Math.abs(o.y-G.y);if(d<=2&&d<bd){bd=d;best=o}}return best}
+function netDraws(draws,cx,cy,m){if(!Net.ready)return;const near=nearOther();
+  for(const id in Net.others){const o=Net.others[id];if(o.map!==m.id)continue;
+    const tx=o.x*TS,ty=o.y*TS,dx=tx-o.px,dy=ty-o.py,d=Math.hypot(dx,dy);
+    if(d>TS*3){o.px=tx;o.py=ty}else if(d>0){const st=Math.min(d,Math.max(3.6,d*.2));o.px+=dx/d*st;o.py+=dy/d*st}
+    const fr=d>1?(Math.floor(world.anim/8)%2?1:2):0;
+    draws.push({y:o.py+TS,f:()=>{ctx.globalAlpha=.92;charSprite(o.look||'player',o.dir||'down',fr,o.px-cx,o.py+TS-24*SC-cy+2);ctx.globalAlpha=1;
+      const nx=o.px-cx+TS/2,ny=o.py-cy-30;ctx.font='700 15px '+FONT;const w=ctx.measureText(o.name||'').width+16;ctx.fillStyle='rgba(14,34,40,.85)';rr(nx-w/2,ny-16,w,22,8);ctx.fill();txt(o.name||'?',nx,ny,15,'#7af2e6','center',true,false);
+      if(o.busy)txt('im Kampf',nx,ny-22,13,'#f99','center');else if(near===o&&!LAYERS.length)txt('A: Duell',nx,ny-22,14,'#e6c46a','center')}})}}
+function netStatusLine(){if(!Net.on)return Net.status||'';if(!Net.ready)return Net.roomLabel()+' · '+Net.status;const n=Net.count();return 'Online · '+Net.roomLabel()+' · '+(n?n+(n===1?' weiterer Spieler':' weitere Spieler'):'noch niemand sonst da')}
+function netHud(){if(!Net.on)return;let t=netStatusLine();
+  if(Net.ready&&world.map){const here=Object.values(Net.others).filter(o=>o.map===world.map.id).length;if(here)t+=' · '+here+' hier'}
+  ctx.font='700 14px '+FONT;const w=ctx.measureText(t).width+24;ctx.fillStyle='rgba(14,34,40,.8)';rr(W-w-12,H-36,w,26,10);ctx.fill();txt(t,W-24,H-18,14,Net.ready?'#7af2e6':'#e6c46a','right',true,false)}
 
 // ---- Startmenü
 async function mpMenu(){try{await mpMenuInner()}catch(e){console.error(e);if(!LAYERS.some(l=>l.full))titleScreen()}}
-async function mpMenuInner(){const c=await choose(['Raum erstellen','Raum beitreten','Zurück'],2,W/2-160,H/2-80);
-  if(c===2){titleScreen();return}
-  if(c===0){let ok=false;for(let k=0;k<3&&!ok;k++){const code=String(1000+rnd(9000));ok=await waitLayer('Raum wird erstellt …',Net.host(code))}
-    if(ok){await say('Dein Raum-Code lautet '+Net.code+'. Gib ihn deinem Mitspieler – er kann jederzeit beitreten. Wähle jetzt deinen Spielstand.')}
-    else await say('Raum konnte nicht erstellt werden. '+Net.status);
-    titleScreen();return}
+async function mpMenuInner(){
+  if(Net.on){const c=await choose(['Online beenden','Zurück'],1,W/2-160,H/2-60);if(c===0){Net.leave();Net.status='';await say('Du spielst jetzt offline.')}titleScreen();return}
+  const c=await choose(['Öffentlich (alle Spieler)','Privater Raum erstellen','Privatem Raum beitreten','Zurück'],3,W/2-200,H/2-100);
+  if(c===3){titleScreen();return}
+  if(c===0){const ok=await waitLayer('Verbinde mit der Online-Welt …',Net.join(PUBLIC_ROOM));
+    if(ok)await say('Du bist online! Alle anderen Spieler, die gerade online sind, siehst du jetzt in der Welt. Wähle deinen Spielstand.');
+    else await say('Online-Welt nicht erreichbar. '+(Net.status||''));titleScreen();return}
+  if(c===1){const code=String(1000+rnd(9000));const ok=await waitLayer('Raum wird erstellt …',Net.join(code));
+    if(ok)await say('Dein Raum-Code lautet '+code+'. Wer ihn eingibt, spielt mit dir im selben Raum. Wähle jetzt deinen Spielstand.');
+    else await say('Raum konnte nicht erstellt werden. '+(Net.status||''));titleScreen();return}
   const code=await digitEntry(4);if(!code){titleScreen();return}
   const ok=await waitLayer('Verbinde mit Raum '+code+' …',Net.join(code));
-  if(ok)await say('Verbunden! Wähle jetzt deinen Spielstand.');else await say(Net.status||'Verbindung fehlgeschlagen.');
+  if(ok)await say(Net.isHub?'Raum '+code+' ist noch leer – du bist der Erste. Wer den Code eingibt, kommt dazu.':'Verbunden mit Raum '+code+'! Wähle jetzt deinen Spielstand.');
+  else await say(Net.status||'Verbindung fehlgeschlagen.');
   titleScreen()}
+
 function waitLayer(text,promise){return new Promise(res=>{let done=false;const L={draw(){panel(W/2-260,H/2-60,520,120);txt(text,W/2,H/2+4,22,'#f4f1e8','center');txt('B: Abbrechen',W/2,H/2+40,16,'#9fc','center')},
     update(){if(take('b')&&!done){done=true;popLayer(L);res(null)}}};pushLayer(L);Promise.resolve(promise).then(v=>{if(done)return;done=true;popLayer(L);res(v)})})}
 function digitEntry(n){return new Promise(res=>{const d=Array(n).fill(0);let i=0;
@@ -2632,18 +2670,19 @@ function digitEntry(n){return new Promise(res=>{const d=Array(n).fill(0);let i=0
       if(take('a')){popLayer(L);res(d.join(''))}if(take('b')){popLayer(L);res(null)}}};pushLayer(L)})}
 
 // ---- Duell anfragen / annehmen
-async function duelChallenge(){const o=Net.other;if(!o)return;
+async function duelChallenge(){const o=nearOther();if(!o)return;
   const c=await ask(o.name+' herausfordern? Jeder wählt 3 Animon.',['Ja','Nein'],null,1);if(c!==0)return;
   if(!G.team.some(m=>m.hp>0)){await say('Du hast kein kampffähiges Animon.');return}
-  Net.box.duelAns=[];Net.send({t:'duelReq',name:G.name});
+  Duel.peer=o.id;Net.box.duelAns=[];Net.send({t:'duelReq',to:o.id,name:G.name});
   const ans=await waitLayer('Warte auf Antwort von '+o.name+' …',Net.wait('duelAns'));
-  if(!ans){Net.send({t:'duelCancel'});return}
-  if(!ans.ok){await say(o.name+(ans.busy?' ist gerade beschäftigt.':' hat abgelehnt.'));return}
+  if(!ans){Net.send({t:'duelCancel'});Duel.peer=null;return}
+  if(!ans.ok){Duel.peer=null;await say(o.name+(ans.busy?' ist gerade beschäftigt.':' hat abgelehnt.'));return}
   await runDuel('host')}
-function onDuelRequest(d){if(B||scriptRunning||LAYERS.length||world.lock||!G||!G.team.some(m=>m.hp>0)){Net.send({t:'duelAns',ok:false,busy:true});return}
+function onDuelRequest(d){if(Duel.peer||B||scriptRunning||LAYERS.length||world.lock||!G||!G.team.some(m=>m.hp>0)){Net.send({t:'duelAns',to:d.from,ok:false,busy:true});return}
+  Duel.peer=d.from;
   runScriptFn(async()=>{Net.box.duelCancel=[];const c=await ask(d.name+' fordert dich zu einem Duell heraus! Jeder wählt 3 Animon.',['Annehmen','Ablehnen'],null,1);
-    if(Net.box.duelCancel&&Net.box.duelCancel.length){await say(d.name+' hat die Anfrage zurückgezogen.');return}
-    Net.send({t:'duelAns',ok:c===0});if(c===0)await runDuel('guest')})}
+    if(Net.box.duelCancel&&Net.box.duelCancel.length){Duel.peer=null;await say(d.name+' hat die Anfrage zurückgezogen.');return}
+    Net.send({t:'duelAns',ok:c===0});if(c===0)await runDuel('guest');else Duel.peer=null})}
 function cloneMon(m){const c=JSON.parse(JSON.stringify(m));healMon(c);return c}
 function pickDuelTeam(){const need=Math.min(3,G.team.length);return new Promise(res=>{let i=0;const sel=[];
   const L={draw(){ctx.fillStyle='rgba(8,20,26,.95)';ctx.fillRect(0,0,W,H);txt('Wähle '+need+' Animon für das Duell',40,52,28,'#7af2e6');
@@ -2655,7 +2694,7 @@ function pickDuelTeam(){const need=Math.min(3,G.team.length);return new Promise(
 async function runDuel(role){Duel.active=1;Net.box.duelTeam=[];
   try{
     const mine=await pickDuelTeam();Net.send({t:'duelTeam',team:mine,name:G.name,look:G.look||'player'});
-    const opp=await waitLayer('Warte, bis '+((Net.other&&Net.other.name)||'dein Mitspieler')+' gewählt hat …',Net.wait('duelTeam'));
+    const oo=Net.others[Duel.peer];const opp=await waitLayer('Warte, bis '+((oo&&oo.name)||'dein Gegner')+' gewählt hat …',Net.wait('duelTeam'));
     if(!opp){await say('Das Duell wurde abgebrochen.');return}
     const real=G.team;G.team=mine;let res;
     try{if(role==='host'){Net.box.act=[];Net.box.sw=[];res=await startBattle({foes:opp.team,trainer:{name:opp.name,ch:opp.look||'player',intro:[]},duel:1,bg:'meadow',music:'trainer'});
@@ -2667,7 +2706,7 @@ async function runDuel(role){Duel.active=1;Net.box.duelTeam=[];
     else if(res==='lose')await say(opp.name+' hat das Duell gewonnen. Gut gekämpft!');
     else await say('Das Duell wurde abgebrochen.');
     if(world.map&&world.map.music)Audio_.play(world.map.music,true)}
-  finally{Duel.active=0}}
+  finally{Duel.active=0;Duel.peer=null;netPos()}}
 function duelSnap(){if(!B)return null;return {a:{i:G.team.indexOf(B.me&&B.me.m),hp:G.team.map(m=>m.hp),st:G.team.map(m=>m.status)},
   b:{i:B.foes.indexOf(B.foe&&B.foe.m),hp:B.foes.map(m=>m.hp),st:B.foes.map(m=>m.status),pp:B.foes.map(m=>m.moves.map(x=>x.pp))},hidA:!!B.meHidden,showB:!!B.showFoe}}
 function guestSnap(s){if(!s||!B)return;const A=s.a,Bb=s.b;
