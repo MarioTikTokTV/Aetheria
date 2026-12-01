@@ -1371,6 +1371,7 @@ function interact(){const [dx,dy]=DIRV[G.dir];let x=G.x+dx,y=G.y+dy;const m=worl
   if(!n){const over=world.npcs.find(k=>k.over&&k.x===x+dx&&k.y===y+dy);if(over&&SOLID.has(cell(m,x,y)))n=over}
   if(n){talkTo(n);return}
   if(nearOther()){runScriptFn(duelChallenge);return}
+  if(nearDuel()){runScriptFn(watchDuel);return}
   const it=itemAt(x,y);if(it){runScriptFn(async()=>{G.flags[it.flag]=1;addItem(it.it,it.n);Audio_.sfx('ok');await say(`Du hast ${it.n>1?it.n+'× ':''}${it.it} gefunden!`)});return}
   const c=cell(m,x,y);
   if(c==='S'){runScriptFn(()=>say(m.signs[x+','+y]||'…'));return}
@@ -2600,7 +2601,8 @@ const Net={on:false,room:'',myId:'',slot:-1,peer:null,conns:{},pending:{},bc:nul
     c.on('data',d=>{if(!d)return;d.from=c.peer;this.recv(d)});
     const gone=()=>{delete this.pending[c.peer];if(this.conns[c.peer]===c){delete this.conns[c.peer];this.playerGone(c.peer)}};
     c.on('close',gone);c.on('error',gone)},
-  send(o){if(!this.on||!this.ready)return;o.from=this.myId;if(!o.to&&Duel.peer&&/^(ev|act|sw|duelTeam|duelAns|duelCancel)$/.test(o.t))o.to=Duel.peer;
+  send(o){if(!this.on||!this.ready)return;o.from=this.myId;if(o.t==='ev'&&!o.to&&Duel.specWait.size)specFlush();if(o.t==='ev'&&!o.to&&Duel.spec.size)for(const id of Duel.spec)this.send(Object.assign({},o,{to:id}));
+    if(!o.to&&Duel.peer&&/^(ev|act|sw|duelTeam|duelAns|duelCancel)$/.test(o.t))o.to=Duel.peer;
     try{if(this.bc){this.bc.postMessage(o);return}
       if(o.to){const c=this.conns[o.to];if(c&&c.open)c.send(o);return}
       for(const id in this.conns){const c=this.conns[id];if(c.open)try{c.send(o)}catch(e){}}}catch(e){}},
@@ -2610,32 +2612,36 @@ const Net={on:false,room:'',myId:'',slot:-1,peer:null,conns:{},pending:{},bc:nul
       if(moved||o.px===undefined){o.px=d.x*TS;o.py=d.y*TS}if(!known){netBanner((d.name||'Jemand')+' ist online.');netPos()}return}
     if(d.t==='leave'){this.playerGone(d.from);return}
     if(d.t==='duelReq'){onDuelRequest(d);return}
+    if(d.t==='specReq'){onSpecReq(d);return}
+    if(d.t==='specLeave'){Duel.spec.delete(d.from);Duel.specWait.delete(d.from);return}
     if(Duel.peer&&d.from!==Duel.peer&&/^(ev|act|sw|duelTeam|duelAns|duelCancel)$/.test(d.t))return;
     const w=this.waiters[d.t];if(w&&w.length){w.shift()(d);return}(this.box[d.t]=this.box[d.t]||[]).push(d)},
   wait(t){const b=this.box[t];if(b&&b.length)return Promise.resolve(b.shift());if(!this.ready)return Promise.resolve(null);return new Promise(res=>(this.waiters[t]=this.waiters[t]||[]).push(res))},
-  playerGone(id){const o=this.others[id];if(!o)return;delete this.others[id];netBanner((o.name||'Ein Spieler')+' ist offline.');if(Duel.peer===id)this.abortWaits()},
+  playerGone(id){Duel.spec.delete(id);Duel.specWait.delete(id);const o=this.others[id];if(!o)return;delete this.others[id];netBanner((o.name||'Ein Spieler')+' ist offline.');if(Duel.peer===id)this.abortWaits()},
   abortWaits(){for(const t in this.waiters){this.waiters[t].forEach(r=>r(null));this.waiters[t]=[]}},
   prune(){const now=performance.now();for(const id in this.others)if(now-this.others[id].seen>7000){const c=this.conns[id];if(c)try{c.close()}catch(e){}delete this.conns[id];this.playerGone(id)}},
   fail(msg){this.leave(true);this.status=msg},
   leave(silent){this.gen++;try{if(this.ready&&!silent)this.send({t:'leave'})}catch(e){}clearInterval(this.probeT);
     for(const id in this.conns)try{this.conns[id].close()}catch(e){}try{this.peer&&this.peer.destroy()}catch(e){}try{this.bc&&this.bc.close()}catch(e){}
     this.abortWaits();Object.assign(this,{on:false,ready:false,slot:-1,peer:null,conns:{},pending:{},bc:null,others:{},box:{},waiters:{}})}};
-const Duel={active:0,peer:null};
+const Duel={active:0,peer:null,role:null,watch:0,spec:new Set(),specWait:new Set()};
 let lastPosSent=0;
-function netPos(){if(!Net.on||!Net.ready||!G||!world.map)return;lastPosSent=performance.now();Net.send({t:'pos',name:G.name,look:G.look||'player',map:world.map.id,x:G.x,y:G.y,dir:G.dir,busy:!!(B||Duel.active)})}
+function netPos(){if(!Net.on||!Net.ready||!G||!world.map)return;lastPosSent=performance.now();Net.send({t:'pos',name:G.name,look:G.look||'player',map:world.map.id,x:G.x,y:G.y,dir:G.dir,busy:!!(B||Duel.active),dh:Duel.active&&!Duel.watch&&Duel.role?(Duel.role==='host'?Net.myId:Duel.peer):null,watch:!!Duel.watch})}
 setInterval(()=>{if(Net.on&&Net.ready){if(performance.now()-lastPosSent>1000)netPos();Net.prune()}},500);
 addEventListener('beforeunload',()=>{if(Net.on)Net.leave()});
 function netBanner(t){if(world&&world.map)world.banner={t,until:performance.now()+3000};else Net.status=t}
+function nearDuel(){if(!Net.ready||!world.map||!G)return null;let best=null,bd=99;
+  for(const id in Net.others){const o=Net.others[id];if(o.map!==world.map.id||!o.busy||!o.dh)continue;const d=Math.abs(o.x-G.x)+Math.abs(o.y-G.y);if(d<=2&&d<bd){bd=d;best=o}}return best}
 function nearOther(){if(!Net.ready||!world.map||!G)return null;let best=null,bd=99;
   for(const id in Net.others){const o=Net.others[id];if(o.map!==world.map.id||o.busy)continue;const d=Math.abs(o.x-G.x)+Math.abs(o.y-G.y);if(d<=2&&d<bd){bd=d;best=o}}return best}
-function netDraws(draws,cx,cy,m){if(!Net.ready)return;const near=nearOther();
+function netDraws(draws,cx,cy,m){if(!Net.ready)return;const near=nearOther(),nd=near?null:nearDuel();
   for(const id in Net.others){const o=Net.others[id];if(o.map!==m.id)continue;
     const tx=o.x*TS,ty=o.y*TS,dx=tx-o.px,dy=ty-o.py,d=Math.hypot(dx,dy);
     if(d>TS*3){o.px=tx;o.py=ty}else if(d>0){const st=Math.min(d,Math.max(3.6,d*.2));o.px+=dx/d*st;o.py+=dy/d*st}
     const fr=d>1?(Math.floor(world.anim/8)%2?1:2):0;
     draws.push({y:o.py+TS,f:()=>{ctx.globalAlpha=.92;charSprite(o.look||'player',o.dir||'down',fr,o.px-cx,o.py+TS-24*SC-cy+2);ctx.globalAlpha=1;
       const nx=o.px-cx+TS/2,ny=o.py-cy-30;ctx.font='700 15px '+FONT;const w=ctx.measureText(o.name||'').width+16;ctx.fillStyle='rgba(14,34,40,.85)';rr(nx-w/2,ny-16,w,22,8);ctx.fill();txt(o.name||'?',nx,ny,15,'#7af2e6','center',true,false);
-      if(o.busy)txt('im Kampf',nx,ny-22,13,'#f99','center');else if(near===o&&!LAYERS.length)txt('A: Duell',nx,ny-22,14,'#e6c46a','center')}})}}
+      if(o.busy)txt(o.watch?'schaut zu':nd===o&&!LAYERS.length?'im Kampf · A: Zuschauen':'im Kampf',nx,ny-22,13,o.watch?'#9cf':nd===o&&!LAYERS.length?'#e6c46a':'#f99','center');else if(near===o&&!LAYERS.length)txt('A: Duell',nx,ny-22,14,'#e6c46a','center')}})}}
 function netStatusLine(){if(!Net.on)return Net.status||'';if(!Net.ready)return Net.roomLabel()+' · '+Net.status;const n=Net.count();return 'Online · '+Net.roomLabel()+' · '+(n?n+(n===1?' weiterer Spieler':' weitere Spieler'):'noch niemand sonst da')}
 function netHud(){if(!Net.on)return;let t=netStatusLine();
   if(Net.ready&&world.map){const here=Object.values(Net.others).filter(o=>o.map===world.map.id).length;if(here)t+=' · '+here+' hier'}
@@ -2690,13 +2696,13 @@ function pickDuelTeam(){const need=Math.min(3,G.team.length);return new Promise(
     update(){const n=G.team.length;if(nav('down'))i=(i+2)%n;if(nav('up'))i=(i+n-2)%n;if(nav('right')||nav('left'))i=i^1;if(i>=n)i=n-1;
       if(take('a')){const p=sel.indexOf(i);if(p>=0)sel.splice(p,1);else if(sel.length<need)sel.push(i);Audio_.sfx('sel');if(sel.length===need){popLayer(L);res(sel.map(k=>cloneMon(G.team[k])))}}
       if(take('b')&&sel.length)sel.pop()}};pushLayer(L)})}
-async function runDuel(role){Duel.active=1;Net.box.duelTeam=[];
+async function runDuel(role){Duel.active=1;Duel.role=role;Duel.spec.clear();Net.box.duelTeam=[];netPos();
   try{
     const mine=await pickDuelTeam();Net.send({t:'duelTeam',team:mine,name:G.name,look:G.look||'player'});
     const oo=Net.others[Duel.peer];const opp=await waitLayer('Warte, bis '+((oo&&oo.name)||'dein Gegner')+' gewählt hat …',Net.wait('duelTeam'));
     if(!opp){await say('Das Duell wurde abgebrochen.');return}
     const real=G.team;G.team=mine;let res;
-    try{if(role==='host'){Net.box.act=[];Net.box.sw=[];res=await startBattle({foes:opp.team,trainer:{name:opp.name,ch:opp.look||'player',intro:[]},duel:1,bg:'meadow',music:'trainer'});
+    try{if(role==='host'){Net.box.act=[];Net.box.sw=[];Duel.oppName=opp.name;Duel.oppLook=opp.look;res=await startBattle({foes:opp.team,trainer:{name:opp.name,ch:opp.look||'player',intro:[]},duel:1,bg:'meadow',music:'trainer'});
         Net.send({t:'ev',e:'end',result:res,snap:B?duelSnap():null})}
       else res=await duelGuest(opp.team,opp.name,opp.look)}
     finally{G.team=real}
@@ -2705,7 +2711,7 @@ async function runDuel(role){Duel.active=1;Net.box.duelTeam=[];
     else if(res==='lose')await say(opp.name+' hat das Duell gewonnen. Gut gekämpft!');
     else await say('Das Duell wurde abgebrochen.');
     if(world.map&&world.map.music)Audio_.play(world.map.music,true)}
-  finally{Duel.active=0;Duel.peer=null;netPos()}}
+  finally{for(const id of Duel.specWait)Net.send({t:'specInit',to:id,ok:false});Duel.active=0;Duel.peer=null;Duel.role=null;Duel.spec.clear();Duel.specWait.clear();netPos()}}
 function duelSnap(){if(!B)return null;return {a:{i:G.team.indexOf(B.me&&B.me.m),hp:G.team.map(m=>m.hp),st:G.team.map(m=>m.status)},
   b:{i:B.foes.indexOf(B.foe&&B.foe.m),hp:B.foes.map(m=>m.hp),st:B.foes.map(m=>m.status),pp:B.foes.map(m=>m.moves.map(x=>x.pp))},hidA:!!B.meHidden,showB:!!B.showFoe}}
 function guestSnap(s){if(!s||!B)return;const A=s.a,Bb=s.b;
@@ -2735,6 +2741,51 @@ async function guestChoose(){while(true){B.msg={text:'Was soll '+monName(B.me.m)
       return {type:'move',n:it.n}}
     if(act===1){const k=await pickTeam(false);if(k<0||k===B.mi)continue;return {type:'switch',i:k}}
     await bmsg('Im Duell nicht möglich.',800)}}
+
+
+// ---- Zuschauen: der Gastgeber des Duells schickt alle Kampfereignisse zusätzlich an Zuschauer
+function onSpecReq(d){const host=Duel.active&&Duel.role==='host';
+  if(host&&!(B&&B.o.duel&&!B.o.guest)){Duel.specWait.add(d.from);Net.send({t:'specInit',to:d.from,ok:'wait'});return}
+  if(!host){Net.send({t:'specInit',to:d.from,ok:false});return}
+  specInitTo(d.from)}
+function specFlush(){if(!(B&&B.o.duel&&!B.o.guest))return;const ids=[...Duel.specWait];Duel.specWait.clear();ids.forEach(specInitTo)}
+function specInitTo(id){Duel.spec.add(id);
+  Net.send({t:'specInit',to:id,ok:true,hostName:G.name,hostLook:G.look||'player',guestName:Duel.oppName||'Gegner',guestLook:Duel.oppLook||'player',
+    hostTeam:G.team,guestTeam:B.foes,snap:duelSnap()})}
+function specSnap(s){if(!s||!B)return;const A=s.a,Bb=s.b;
+  G.team.forEach((m,k)=>{if(A.hp[k]!==undefined){m.hp=A.hp[k];m.status=A.st[k]}});B.foes.forEach((m,k)=>{if(Bb.hp[k]!==undefined){m.hp=Bb.hp[k];m.status=Bb.st[k]}});
+  if(A.i>=0){const mm=G.team[A.i];if(!B.me||B.me.m!==mm){B.me=side(mm);B.mi=A.i;B.anims=B.anims.filter(a=>!(a.who==='me'&&a.kind==='hidden'))}}
+  if(Bb.i>=0){const fm=B.foes[Bb.i];if(!B.foe||B.foe.m!==fm){B.foe=side(fm);B.anims=B.anims.filter(a=>!(a.who==='foe'&&a.kind==='hidden'))}}
+  B.meHidden=!!s.hidA||!B.me;B.showFoe=!!s.showB&&!!B.foe;if(B.showFoe)B.tr.x=420;if(!B.meHidden)B.pl.x=-420}
+async function watchDuel(){const o=nearDuel();if(!o)return;const hostId=o.dh;
+  const c=await ask('Dem Duell von '+o.name+' zuschauen?',['Ja','Nein'],null,1);if(c!==0)return;
+  Duel.peer=hostId;Net.box.specInit=[];Net.box.ev=[];Net.send({t:'specReq',to:hostId});
+  let init=await waitLayer('Verbinde mit dem Duell …',Promise.race([Net.wait('specInit'),new Promise(r=>setTimeout(()=>r(null),8000))]));
+  if(init&&init.ok==='wait'){init=await waitLayer('Die Trainer wählen noch ihre Teams …',Net.wait('specInit'));if(!init)Net.send({t:'specLeave',to:hostId})}
+  if(!init||!init.ok){Duel.peer=null;await say(init?'Das Duell ist schon vorbei.':'Du schaust dem Duell nicht zu.');return}
+  Duel.active=1;Duel.watch=1;netPos();const real=G.team;G.team=init.hostTeam;let result=null,quit=false;
+  try{Audio_.play('trainer',true);world.lock++;await flashIntro();
+    B={o:{trainer:{name:init.guestName,ch:init.guestLook},duel:1,guest:1,spect:1},foes:init.guestTeam,fi:-1,me:null,foe:null,msg:null,anims:[],menu:null,bg:'meadow',turn:0,participants:new Set(),
+       trainerName:init.guestName,showFoe:false,meHidden:true,ball:null,throwFx:null,tr:{ch:init.guestLook,x:0},pl:{x:0}};
+    let quitRes;const quitP=new Promise(r=>quitRes=r);
+    const L={draw(){drawBattle();ctx.font='700 15px '+FONT;const t='Zuschauer · '+init.hostName+' gegen '+init.guestName+' · B: Verlassen';const w=ctx.measureText(t).width+24;
+        ctx.fillStyle='rgba(14,34,40,.85)';rr(W/2-w/2,8,w,26,10);ctx.fill();txt(t,W/2,26,15,'#7af2e6','center',true,false)},
+      update(){if(take('b')){quit=true;quitRes(null)}updateBattle()},battle:1};
+    pushLayer(L);world.fade=0;world.fadeTo=0;specSnap(init.snap);if(B.me)B.me.shown=B.me.m.hp;if(B.foe)B.foe.shown=B.foe.m.hp;
+    const behind=()=>Net.box.ev&&Net.box.ev.length>3;
+    while(!result){const ev=await Promise.race([Net.wait('ev'),quitP]);if(quit||!ev||!B){result='abort';break}
+      if(ev.e==='msg'){specSnap(ev.snap);if(behind()){B.msg=null;continue}
+        if(B.me&&B.me.shown!==B.me.m.hp||B.foe&&B.foe.shown!==B.foe.m.hp)await Promise.all([B.me&&tweenHP(B.me),B.foe&&tweenHP(B.foe)]);await Promise.race([bmsg(ev.text,ev.auto||1000),quitP])}
+      else if(ev.e==='hp'){specSnap(ev.snap);if(!behind())await Promise.all([B.me&&tweenHP(B.me),B.foe&&tweenHP(B.foe)])}
+      else if(ev.e==='anim'){specSnap(ev.snap);if(behind())continue;if(ev.kind==='faint')Audio_.sfx('faint');if(ev.kind==='hit')Audio_.sfx('hit');await banim(ev.kind,ev.who,ev.ms)}
+      else if(ev.e==='need'||ev.e==='needSwitch'){specSnap(ev.snap);B.msg={text:'Die Trainer wählen ihren nächsten Zug …',ch:999,res:null}}
+      else if(ev.e==='end'){specSnap(ev.snap);result=ev.result}}
+    if(B&&B.me)B.me.shown=B.me.m.hp;popLayer(L);B=null;world.lock--}
+  finally{G.team=real;if(quit||result==='abort')Net.send({t:'specLeave',to:hostId});Duel.active=0;Duel.watch=0;Duel.peer=null;netPos()}
+  if(world.map&&world.map.music)Audio_.play(world.map.music,true);
+  if(result==='win')await say(init.hostName+' hat das Duell gegen '+init.guestName+' gewonnen!');
+  else if(result==='lose')await say(init.guestName+' hat das Duell gegen '+init.hostName+' gewonnen!');
+  else if(!quit)await say('Das Duell wurde beendet.')}
 
 // =============== HAUPTSCHLEIFE ===============
 let OBJ={},TIDX={},CHARS=[];
