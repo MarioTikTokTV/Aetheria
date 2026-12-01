@@ -1922,7 +1922,7 @@ async function checkFaints(){
       await bmsg(B.o.trainer.name+' schickt '+monName(B.foe.m)+' in den Kampf!',900);await banim('appear','foe',460);return null}
     await bmsg((B.o.trainer?'Das gegnerische ':'Das wilde ')+monName(B.foe.m)+' wurde besiegt!',900);
     await giveBattleXP(B.foe.m);
-    B.fi++;if(B.o.trainer&&B.fi<B.foes.length){B.anims=B.anims.filter(a=>a.kind!=='hidden');B.showFoe=false;B.foe=side(B.foes[B.fi]);G.dex[B.foe.m.sp]=G.dex[B.foe.m.sp]||1;await foeSendOut(false);return null}
+    B.fi++;if(B.o.trainer&&B.fi<B.foes.length){B.participants=new Set(B.me&&B.me.m.hp>0?[B.me.m]:[]);B.anims=B.anims.filter(a=>a.kind!=='hidden');B.showFoe=false;B.foe=side(B.foes[B.fi]);G.dex[B.foe.m.sp]=G.dex[B.foe.m.sp]||1;await foeSendOut(false);return null}
     return 'win'}
   if(B.me.m.hp<=0){Audio_.sfx('faint');await banim('faint','me',600);B.anims.push({kind:'hidden',who:'me',start:0,ms:1e9});await bmsg(B.o.duel?monName(B.me.m)+' von '+G.name+' ist kampfunfähig!':monName(B.me.m)+' ist kampfunfähig!',900);
     if(!teamAlive())return 'lose';
