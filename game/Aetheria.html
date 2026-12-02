@@ -1869,7 +1869,11 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
   for(const n of world.npcs){if(n.hidden)continue;draws.push({y:n.py+TS,f:()=>{const fr=n.walk?(Math.floor(n.walk*2)%2?1:2):0;charSprite(n.ch,n.dir,fr,n.px-cx,n.py+TS-24*SC-cy+2);if(n.bang)bang(n.px-cx+TS/2,n.py-cy-36)}})}
   const pf=world.moving&&!world.moving.slide?(Math.floor(world.moving.t*2)%2?1:2):0;
   const hop=world.moving&&world.moving.hop?-Math.sin(world.moving.t*Math.PI)*30:0;
-  draws.push({y:world.py+TS,f:()=>{if(m.under){drawDiver(world.px-cx,world.py-cy);return}if(G.surf){spr('raft',world.px-cx-12,world.py-cy+18+Math.sin(world.anim/10)*2)}charSprite(G.look||'player',G.dir,G.surf?0:pf,world.px-cx,world.py+TS-24*SC-cy+2+hop-(G.surf?8:0));
+  // Beim Betreten von Türen, Eingängen, Treppen und Warps liegt die Spielfigur immer ganz oben
+  const onEntry=(x,y)=>m.warps.some(w=>x>=w.x&&x<w.x+(w.w||1)&&y>=w.y&&y<w.y+(w.h||1))||cell(m,x,y)==='5'||m.objs.some(o=>o.deco&&o.x===x&&o.y===y);
+  const ptx=[Math.floor(world.px/TS),Math.ceil(world.px/TS)],pty=[Math.floor(world.py/TS),Math.ceil(world.py/TS)];
+  const pTop=onEntry(G.x,G.y)||ptx.some(x=>pty.some(y=>onEntry(x,y)))||(world.lock>0&&world.fade>0);
+  draws.push({y:pTop?1e9:world.py+TS,f:()=>{if(m.under){drawDiver(world.px-cx,world.py-cy);return}if(G.surf){spr('raft',world.px-cx-12,world.py-cy+18+Math.sin(world.anim/10)*2)}charSprite(G.look||'player',G.dir,G.surf?0:pf,world.px-cx,world.py+TS-24*SC-cy+2+hop-(G.surf?8:0));
     if(cell(m,G.x,G.y)==='"'&&!world.moving){const idx=groundTile(m,G.x,G.y,'"');const sx=(idx%16)*16,sy=Math.floor(idx/16)*16;ctx.drawImage(IMG.tiles,sx,sy+9,16,7,G.x*TS-cx,G.y*TS-cy+27,TS,21)}}});
   netDraws(draws,cx,cy,m);
   draws.sort((a,b)=>a.y-b.y).forEach(d=>d.f());drawSplash(cx,cy);drawBiome(m,cx,cy);drawRain(m);netHud()
