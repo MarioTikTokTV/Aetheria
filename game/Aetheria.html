@@ -1941,7 +1941,7 @@ function stepDone(){const m=world.map;world.stepCount++;G.steps=(G.steps||0)+1;h
    if(here==='i'&&mv.dir&&forceMove(mv.dir,'slide'))return;
    if(WINDD[here]&&forceMove(WINDD[here],'wind'))return;
    if(here==='d'&&forceMove(m.qflow||'down','sand'))return;}
-  if(G.surf){const c=cell(m,G.x,G.y);if(c!=='~'&&!((c==='1'||c==='2')&&!tgOpen(m,c)))G.surf=false}
+  if(G.surf){const c=cell(m,G.x,G.y);if(c!=='~'&&c!=='4'&&!((c==='1'||c==='2')&&!tgOpen(m,c)))G.surf=false}
   const w=m.warps.find(w=>!w.door&&G.x>=w.x&&G.x<w.x+(w.w||1)&&G.y>=w.y&&G.y<w.y+(w.h||1));
   if(w){doWarp(w);return}
   for(const z of m.zones){if(G.x>=z.x&&G.x<z.x+z.w&&G.y>=z.y&&G.y<z.y+z.h&&(!z.cond||z.cond())){runScript(z.run);return}}
