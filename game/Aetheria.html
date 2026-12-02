@@ -439,9 +439,17 @@ function natName(m){return NATURES[m.nat||0][0]}
 // Trainer-Animon: feste IVs je nach Spielfortschritt und neutrales Wesen, damit frühe Kämpfe fair bleiben
 function trainerize(m,iv){m.iv=m.iv.map(()=>iv);m.nat=NEUTRAL_NATS[rnd(5)];m.stats=calcStats(m);m.hp=m.stats[0]}
 function trainerIV(){return Math.min(31,6+G.badges.length*4)}
+// =============== FÄHIGKEITEN ===============
+const ABIL={"wildwuchs":{"n":"Wildwuchs","d":"Bei höchstens ⅓ KP richten Pflanzen-Attacken 50 % mehr Schaden an."},"glutkern":{"n":"Glutkern","d":"Bei höchstens ⅓ KP richten Feuer-Attacken 50 % mehr Schaden an."},"springflut":{"n":"Springflut","d":"Bei höchstens ⅓ KP richten Wasser-Attacken 50 % mehr Schaden an."},"sternenlicht":{"n":"Sternenlicht","d":"Bei höchstens ⅓ KP richten Geist-Attacken 50 % mehr Schaden an."},"schwarm":{"n":"Schwarmruf","d":"Bei höchstens ⅓ KP richten Käfer-Attacken 50 % mehr Schaden an."},"felsenfest":{"n":"Felsenfest","d":"Bei vollen KP übersteht es jeden Treffer mit mindestens 1 KP."},"panzerschale":{"n":"Panzerschale","d":"Gegnerische Attacken landen nie einen Volltreffer."},"dickfell":{"n":"Dickfell","d":"Feuer- und Eis-Attacken richten nur halben Schaden an."},"drachenschuppe":{"n":"Drachenschuppe","d":"Spezial-Attacken richten 25 % weniger Schaden an."},"lichtschild":{"n":"Lichtschild","d":"Geist- und Unlicht-Attacken richten nur halben Schaden an."},"schwebe":{"n":"Schwebekörper","d":"Schwebt über dem Boden: immun gegen Boden-Attacken."},"stromfang":{"n":"Stromfänger","d":"Elektro-Attacken heilen ¼ der KP, statt Schaden zu machen."},"wasserspeicher":{"n":"Wasserspeicher","d":"Wasser-Attacken heilen ¼ der KP, statt Schaden zu machen."},"feuerfang":{"n":"Feuerfang","d":"Feuer-Attacken prallen wirkungslos ab und verstärken die eigenen Feuer-Attacken um 50 %."},"gegengift":{"n":"Gegengift","d":"Kann nicht vergiftet werden."},"wachsam":{"n":"Wachsam","d":"Kann nicht einschlafen."},"standhaft":{"n":"Innere Ruhe","d":"Schreckt niemals zurück."},"felskopf":{"n":"Felskopf","d":"Erleidet keinen Rückstoßschaden."},"tarnmantel":{"n":"Tarnmantel","d":"Gegnerische Attacken treffen schlechter."},"nebelschleier":{"n":"Nebelschleier","d":"Im Nebel treffen gegnerische Attacken deutlich schlechter."},"selbstheilung":{"n":"Selbstheilung","d":"Erhält am Ende jeder Runde 1/16 der KP zurück."},"spiegelbild":{"n":"Spiegelbild","d":"Der Gegner kann seine Werte nicht senken – es wird zurückgespiegelt."},"zeitschleife":{"n":"Zeitschleife","d":"Statusprobleme lösen sich am Rundenende mit 30 % Wahrscheinlichkeit auf."},"statik":{"n":"Statikfell","d":"Wer es mit einer physischen Attacke trifft, wird zu 30 % paralysiert."},"giftdorn":{"n":"Giftdorn","d":"Wer es mit einer physischen Attacke trifft, wird zu 30 % vergiftet."},"flammenleib":{"n":"Flammenleib","d":"Wer es mit einer physischen Attacke trifft, erleidet zu 30 % Verbrennungen."},"sporen":{"n":"Sporenmantel","d":"Wer es mit einer physischen Attacke trifft, wird zu 30 % vergiftet, paralysiert oder schläfrig."},"frosthaut":{"n":"Frosthaut","d":"Wer es mit einer physischen Attacke trifft, wird zu 50 % langsamer (Initiative −1)."},"drohgebaerde":{"n":"Drohgebärde","d":"Beim Betreten des Kampfes sinkt der Angriff des Gegners."},"scharfblick":{"n":"Adlerauge","d":"Landet doppelt so oft Volltreffer."},"urkraft":{"n":"Urkraft","d":"Physische Attacken richten 20 % mehr Schaden an."},"geistesfokus":{"n":"Geistesfokus","d":"Spezial-Attacken richten 20 % mehr Schaden an."},"kniff":{"n":"Kniff","d":"Schwache Attacken (Stärke bis 60) richten 50 % mehr Schaden an."},"kampfgeist":{"n":"Kampfgeist","d":"Mit Statusproblem steigt der Angriff um 50 %; Verbrennungen schwächen ihn nicht."},"adrenalin":{"n":"Adrenalin","d":"Mit Statusproblem steigt die Initiative um 50 %."},"regenseele":{"n":"Regenseele","d":"Bei Regen oder Gewitter verdoppelt sich die Initiative."},"hitzeflink":{"n":"Hitzeflink","d":"Bei Gluthitze verdoppelt sich die Initiative."},"rueckenwind":{"n":"Rückenwind","d":"Flug-Attacken richten 30 % mehr Schaden an."},"glueck":{"n":"Glücksbringer","d":"Zusatzeffekte von Attacken treten doppelt so oft ein."},"saugwurzel":{"n":"Saugwurzel","d":"Absorbierende Attacken heilen doppelt so viel."},"kristallklang":{"n":"Kristallklang","d":"Lädt die Resonanz-Energie 50 % schneller auf."},"anpassung":{"n":"Anpassung","d":"Attacken vom eigenen Typ richten doppelten statt 1,5-fachen Schaden an."},"kernhueter":{"n":"Kernhüter","d":"Alle Attacken richten 20 % mehr Schaden an, und Statusprobleme können ihm nichts anhaben."}};
+const SPAB={"Sprössling":[["wildwuchs",1]],"Rankwolf":[["wildwuchs",1]],"Silvarok":[["wildwuchs",1]],"Glutling":[["glutkern",1]],"Flammkauz":[["glutkern",1]],"Pyrhorn":[["glutkern",1]],"Tröpfli":[["springflut",1]],"Bachotter":[["springflut",1]],"Torrentar":[["springflut",1]],"Piepfink":[["scharfblick",3],["rueckenwind",2]],"Sturmfink":[["scharfblick",3],["rueckenwind",2]],"Wuselmaus":[["kniff",3],["adrenalin",2]],"Wuselratz":[["kniff",3],["adrenalin",2]],"Hornkalb":[["drohgebaerde",3],["urkraft",2]],"Steppenbock":[["drohgebaerde",3],["urkraft",2]],"Chamelie":[["tarnmantel",3],["kniff",2]],"Tarnchamäl":[["tarnmantel",3],["kniff",2]],"Raupino":[["schwarm",3],["kristallklang",2]],"Kokonix":[["schwarm",3],["kristallklang",2]],"Faltara":[["schwarm",3],["kristallklang",2]],"Aschefalter":[["flammenleib",3],["selbstheilung",2]],"Phönixra":[["flammenleib",3],["selbstheilung",2]],"Funkling":[["statik",3],["adrenalin",2]],"Voltfuchs":[["statik",3],["adrenalin",2]],"Zebrix":[["stromfang",3],["statik",2]],"Blitzebra":[["stromfang",3],["statik",2]],"Kieselbub":[["felskopf",4],["felsenfest",1]],"Bröckor":[["felskopf",4],["felsenfest",1]],"Monolithos":[["felskopf",4],["felsenfest",1]],"Schlackrock":[["flammenleib",4],["felsenfest",1]],"Basaltgolem":[["flammenleib",4],["felsenfest",1]],"Moosigel":[["giftdorn",3],["selbstheilung",2]],"Dornigel":[["giftdorn",3],["selbstheilung",2]],"Pilzling":[["sporen",3],["selbstheilung",2]],"Sporelord":[["sporen",3],["selbstheilung",2]],"Orchida":[["selbstheilung",3],["lichtschild",2]],"Orchidea":[["selbstheilung",3],["lichtschild",2]],"Quakiri":[["wasserspeicher",3],["kampfgeist",2]],"Quakoloss":[["wasserspeicher",3],["kampfgeist",2]],"Kaulquapp":[["wasserspeicher",3],["regenseele",2]],"Sumpfmolch":[["wasserspeicher",3],["regenseele",2]],"Morastdrake":[["wasserspeicher",3],["regenseele",2]],"Irrfrosch":[["giftdorn",3],["geistesfokus",2]],"Giftunke":[["giftdorn",3],["geistesfokus",2]],"Nyxling":[["sternenlicht",1]],"Umbrapard":[["sternenlicht",1]],"Astralux":[["sternenlicht",1]],"Tapsbär":[["dickfell",3],["kampfgeist",2]],"Grollbär":[["dickfell",3],["kampfgeist",2]],"Mähnling":[["drohgebaerde",3],["feuerfang",2]],"Savannox":[["drohgebaerde",3],["feuerfang",2]],"Leonarch":[["drohgebaerde",3],["feuerfang",2]],"Flatterling":[["wachsam",3],["tarnmantel",2]],"Nachtflügel":[["wachsam",3],["tarnmantel",2]],"Faustino":[["kampfgeist",3],["standhaft",2]],"Ringor":[["kampfgeist",3],["standhaft",2]],"Lianaffe":[["urkraft",3],["standhaft",2]],"Dschungelfürst":[["urkraft",3],["standhaft",2]],"Flossi":[["drachenschuppe",3],["regenseele",2]],"Hechtron":[["drachenschuppe",3],["regenseele",2]],"Pollina":[["schwarm",3],["saugwurzel",2]],"Imkara":[["schwarm",3],["saugwurzel",2]],"Termiko":[["panzerschale",3],["felskopf",2]],"Termitron":[["panzerschale",3],["felskopf",2]],"Maulwurz":[["urkraft",3],["felskopf",2]],"Grubenmaul":[["urkraft",3],["felskopf",2]],"Kitzblatt":[["saugwurzel",3],["adrenalin",2]],"Hainhirsch":[["saugwurzel",3],["adrenalin",2]],"Schilfkatze":[["tarnmantel",3],["scharfblick",2]],"Schilfluchs":[["tarnmantel",3],["scharfblick",2]],"Schlickling":[["gegengift",3],["giftdorn",2]],"Moderschleim":[["gegengift",3],["giftdorn",2]],"Moosschildi":[["panzerschale",3],["selbstheilung",2]],"Sumpfpanzer":[["panzerschale",3],["selbstheilung",2]],"Libelli":[["scharfblick",3],["rueckenwind",2]],"Libellux":[["scharfblick",3],["rueckenwind",2]],"Tukanio":[["rueckenwind",3],["glueck",2]],"Tropicon":[["rueckenwind",3],["glueck",2]],"Schneckling":[["panzerschale",4],["felsenfest",1]],"Panzerschneck":[["panzerschale",4],["felsenfest",1]],"Glutechse":[["flammenleib",3],["urkraft",2]],"Magmasaur":[["flammenleib",3],["urkraft",2]],"Funkenwiesel":[["hitzeflink",3],["adrenalin",2]],"Glutmarder":[["hitzeflink",3],["adrenalin",2]],"Magmolch":[["feuerfang",3],["drachenschuppe",2]],"Vulkadrak":[["feuerfang",3],["drachenschuppe",2]],"Möwio":[["regenseele",3],["scharfblick",2]],"Sturmmöwe":[["regenseele",3],["scharfblick",2]],"Nebelreiher":[["nebelschleier",3],["wachsam",2]],"Muschelin":[["panzerschale",3],["geistesfokus",2]],"Perlquell":[["panzerschale",3],["geistesfokus",2]],"Krabbix":[["panzerschale",3],["urkraft",2]],"Panzerkrab":[["panzerschale",3],["urkraft",2]],"Zapfli":[["stromfang",3],["statik",2]],"Ampereon":[["stromfang",3],["statik",2]],"Tesladon":[["stromfang",3],["statik",2]],"Mantari":[["wasserspeicher",3],["rueckenwind",2]],"Mantaros":[["wasserspeicher",3],["rueckenwind",2]],"Koralline":[["selbstheilung",3],["wasserspeicher",2]],"Riffkrone":[["selbstheilung",3],["wasserspeicher",2]],"Sandkit":[["hitzeflink",3],["drohgebaerde",2]],"Dünenluchs":[["hitzeflink",3],["drohgebaerde",2]],"Sahrakor":[["hitzeflink",3],["drohgebaerde",2]],"Sandwurmi":[["felskopf",3],["urkraft",2]],"Dünenschlund":[["felskopf",3],["urkraft",2]],"Mumiak":[["tarnmantel",3],["wachsam",2]],"Pharaon":[["tarnmantel",3],["wachsam",2]],"Irrlichtel":[["schwebe",3],["nebelschleier",2]],"Moorphantom":[["schwebe",3],["nebelschleier",2]],"Frostling":[["frosthaut",3],["drachenschuppe",2]],"Glazior":[["frosthaut",3],["drachenschuppe",2]],"Glazidra":[["frosthaut",3],["drachenschuppe",2]],"Eisnatter":[["frosthaut",3],["panzerschale",2]],"Frostlindwurm":[["frosthaut",3],["panzerschale",2]],"Drachling":[["drohgebaerde",3],["drachenschuppe",2]],"Lindrako":[["drohgebaerde",3],["drachenschuppe",2]],"Wyrmkönig":[["drohgebaerde",3],["drachenschuppe",2]],"Kristallit":[["kristallklang",3],["schwebe",2]],"Rubinix":[["kristallklang",3],["lichtschild",2]],"Wandler":[["anpassung",1]],"Verdaros":[["kernhueter",1]],"Sonnkeim":[["wildwuchs",1]],"Solarfarn":[["wildwuchs",1]],"Heliodendron":[["wildwuchs",1]],"Flammlamm":[["glutkern",1]],"Glutwidder":[["glutkern",1]],"Sonnenbock":[["glutkern",1]],"Perlrobbi":[["springflut",1]],"Brandungsrobbe":[["springflut",1]],"Gezeitenrobbe":[["springflut",1]],"Dattelmaus":[["kniff",3],["hitzeflink",2]],"Dattelratz":[["kniff",3],["hitzeflink",2]],"Lerchling":[["rueckenwind",3],["hitzeflink",2]],"Sonnenlerche":[["rueckenwind",3],["hitzeflink",2]],"Zenitfalke":[["rueckenwind",3],["hitzeflink",2]],"Zirpling":[["schwarm",3],["hitzeflink",2]],"Zikadra":[["schwarm",3],["hitzeflink",2]],"Salzkrebs":[["panzerschale",4],["felsenfest",1]],"Salzpanzer":[["panzerschale",4],["felsenfest",1]],"Mangrovenkrabbe":[["urkraft",3],["saugwurzel",2]],"Wurzelkrabbe":[["urkraft",3],["saugwurzel",2]],"Glasfalter":[["kristallklang",3],["lichtschild",2]],"Glaskolibri":[["rueckenwind",3],["glueck",2]],"Feenqualle":[["schwebe",3],["lichtschild",2]],"Lichtqualle":[["schwebe",3],["lichtschild",2]],"Tempelkatze":[["geistesfokus",3],["wachsam",2]],"Sphinxa":[["geistesfokus",3],["wachsam",2]],"Sanduhrling":[["zeitschleife",1]],"Uhrwerkling":[["zeitschleife",1]],"Erzkäfer":[["panzerschale",3],["urkraft",2]],"Schmiedekäfer":[["panzerschale",3],["urkraft",2]],"Boxbeutel":[["kampfgeist",3],["urkraft",2]],"Boxkänguru":[["kampfgeist",3],["urkraft",2]],"Lavaschnecke":[["flammenleib",4],["felsenfest",1]],"Obsidianschnecke":[["flammenleib",4],["felsenfest",1]],"Spiegelfuchs":[["spiegelbild",3],["tarnmantel",2]],"Spiegelfürst":[["spiegelbild",3],["tarnmantel",2]],"Mottlicht":[["tarnmantel",3],["schwarm",2]],"Giftrochen":[["statik",3],["giftdorn",2]]};
+const PINCH={wildwuchs:'Pflanze',glutkern:'Feuer',springflut:'Wasser',sternenlicht:'Geist',schwarm:'Käfer'};
+function rollAbility(name){const l=SPAB[name]||[];if(!l.length)return null;let t=l.reduce((a,e)=>a+e[1],0),r=Math.random()*t;for(const [k,w] of l){r-=w;if(r<=0)return k}return l[0][0]}
+function abOf(m){if(!m)return null;if(!m.ab||!ABIL[m.ab])m.ab=rollAbility(m.sp);return m.ab}
+function abName(m){const a=abOf(m);return a?ABIL[a].n:'–'}
+async function abMsg(m,text){await bmsg('['+abName(m)+'] '+text,850)}
 function makeMon(name,lv,opts={}){
   const sp=SP[name];const m={sp:name,lv,xp:xpFor(lv),iv:[0,0,0,0,0,0].map(()=>opts.minIV?opts.minIV+rnd(32-opts.minIV):rnd(32)),nat:opts.nat!==undefined?opts.nat:rnd(25),status:null,nick:null,moves:[],ot:opts.ot||null};
-  m.g=opts.g!==undefined?opts.g:monGender(name);m.stats=calcStats(m);m.hp=m.stats[0];
+  m.g=opts.g!==undefined?opts.g:monGender(name);m.ab=opts.ab||rollAbility(name);m.stats=calcStats(m);m.hp=m.stats[0];
   const known=sp.learn.filter(l=>l[0]<=lv).map(l=>l[1]);
   const last=[...new Set(known)].slice(-4);
   m.moves=last.map(n=>({n,pp:MV[n].pp}));
@@ -2201,7 +2209,7 @@ function openSummary(m){let page=0,mi=0,sw=-1;const sp=SP[m.sp];
       if(page===0){txt('Werte',460,76,26,'#7af2e6');const nt=NATURES[m.nat||0];
         STATN.forEach((s,k)=>{const col=nt[1]!==nt[2]&&k===nt[1]?'#ff9a8a':nt[1]!==nt[2]&&k===nt[2]?'#8ab8ff':'#f4f1e8';txt(s,460,124+k*44,22,col);txt(String(k===0?m.hp+'/'+m.stats[0]:m.stats[k]),640,124+k*44,22,'#f4f1e8','right');bar(660,108+k*44,240,16,m.stats[k]/(k===0?260:180),'#2fb8c4')});
         txt('Wesen: '+nt[0],460,392,21,'#e6c46a');txt(nt[1]===nt[2]?'neutral':'+'+STATN[nt[1]]+'  −'+STATN[nt[2]],900,392,19,'#cde','right');
-        txt('Fähigkeit: Resonanz-Ausbruch',460,430,20,'#e6c46a');txt(G.flags.shard?'Freigeschaltet (Kernsplitter)':'Noch gesperrt',460,458,18,'#9fc')}
+        {const a=abOf(m);txt('Fähigkeit: '+(a?ABIL[a].n:'–'),460,428,21,'#e6c46a');if(a)wrap(ABIL[a].d,440,17).slice(0,2).forEach((l,k)=>txt(l,460,452+k*20,17,'#cde','left',false))}}
       else{txt('Attacken',460,76,26,'#7af2e6');if(mi>=m.moves.length)mi=Math.max(0,m.moves.length-1);
         m.moves.forEach((mv,k)=>{const d=MV[mv.n],y=92+k*62;if(k===sw){ctx.strokeStyle='#e6c46a';ctx.lineWidth=3;rr(452,y-6,464,58,8);ctx.stroke()}if(k===mi){ctx.fillStyle='rgba(122,242,230,.14)';rr(452,y-6,464,58,8);ctx.fill();cursor(440,y+22)}
           typeBadge(d.type,462,y+2,92,22);txt(mv.n,566,y+22,23);txt('AP '+mv.pp+'/'+d.pp,900,y+22,18,'#cfe9e6','right');txt(catName(d)+'  ·  Stärke '+(d.pow||'–')+'  ·  Gen. '+d.acc+' %',566,y+44,16,'#bcd')});
@@ -2222,8 +2230,9 @@ function openDex(){let i=0,top=0;const list=SPECIES;
         txt(String(idx+1).padStart(3,'0'),70,110+k*46,20,'#9fc');txt(st?sp.name:'?????',130,110+k*46,22,st?'#f4f1e8':'#6f8a8f');if(st===2)spr('itSphere',320,92+k*46,1.5);if(idx===i)cursor(44,102+k*46)}
       const sp=list[i],st=G.dex[sp.name];panel(380,70,550,450);
       if(st){monImg(sp,400,80,250,false,1);txt(sp.name,670,120,30);sp.types.forEach((t,k)=>typeBadge(t,670+k*104,140));
-        const ls=wrap(st===2?sp.desc:'Noch nicht gefangen – nur Sichtung erfasst.',500,20);ls.forEach((l,k)=>txt(l,404,370+k*28,20,'#dfe','left',false));
+        const ls=wrap(st===2?sp.desc:'Noch nicht gefangen – nur Sichtung erfasst.',500,20);ls.forEach((l,k)=>txt(l,404,396+k*25,20,'#dfe','left',false));
         if(st===2){txt('Basiswerte',670,206,18,'#e6c46a');sp.base.forEach((b,k)=>{txt(STATN[k],670,234+k*22,15);bar(730,222+k*22,170,12,b/150,'#2fb8c4')})}
+        if(st===2&&SPAB[sp.name])txt('Fähigkeit: '+SPAB[sp.name].map(e=>ABIL[e[0]].n).join(' / '),404,368,18,'#e6c46a');
         if(sp.evo)txt('Entwickelt sich ab Lv '+sp.evo.lv,404,500,18,'#9fc')}
       else{monImg(sp,400,80,250,false,.35,true);txt('Keine Daten',660,300,26,'#6f8a8f','center')}},
     update(){if(nav('down'))i=Math.min(list.length-1,i+1);if(nav('up'))i=Math.max(0,i-1);if(nav('right'))i=Math.min(list.length-1,i+9);if(nav('left'))i=Math.max(0,i-9);
@@ -2405,7 +2414,9 @@ const SKEY={acc:0,atk:1,def:2,spa:3,spd:4,ini:5};
 const ACC_MUL=[3/9,3/8,3/7,3/6,3/5,3/4,1,4/3,5/3,2,7/3,8/3,3];
 let B=null;
 function side(m){return {m,st:[0,0,0,0,0,0],res:0,resT:0,flinch:false,shown:m.hp,slp:0,xpS:m.xp}}
-function stat(s,k){const m=s.m;let v=m.stats[k]*STAGE_MUL[6+s.st[k]];if(s.resT>0)v*=(s===B.me&&G.flags.sync)?1.35:1.25;if(k===5&&m.status==='par')v*=.5;return v}
+function stat(s,k){const m=s.m;let v=m.stats[k]*STAGE_MUL[6+s.st[k]];if(s.resT>0)v*=(s===B.me&&G.flags.sync)?1.35:1.25;const ab=abOf(m);
+  if(k===5){if(m.status==='par'&&ab!=='adrenalin')v*=.5;if(ab==='adrenalin'&&m.status)v*=1.5;if(ab==='regenseele'&&B&&(B.wx==='rain'||B.wx==='storm'))v*=2;if(ab==='hitzeflink'&&B&&B.wx==='heat')v*=2}
+  if(k===1&&ab==='kampfgeist'&&m.status)v*=1.5;return v}
 function mainMove(m){let best=null,bv=-1;const ty=SP[m.sp].types;m.moves.forEach(x=>{const d=MV[x.n];const v=d.pow*(ty.includes(d.type)?1.5:1);if(d.cat!=='X'&&x.n!=='Verzweifler'&&v>bv){bv=v;best=x.n}});return best}
 
 function bmsg(text,auto,speaker){if(B&&B.o.duel&&!B.o.guest)Net.send({t:'ev',e:'msg',text,auto,snap:duelSnap()});return new Promise(res=>{clearPressed();B.msg={text,ch:0,res,speaker,auto:auto?performance.now()+auto*autoMul():0}})}
@@ -2434,6 +2445,7 @@ async function startBattle(o){
     await bmsg(o.rage||foes[0].rage?'Ein rasendes '+B.foe.m.sp+' greift an! Seine Augen glühen rot …':'Ein wildes '+B.foe.m.sp+' erscheint!')}
   if(B.wx)await bmsg(WX[B.wx].start,1300);
   if(!o.safari)await mySendOut(G.team.findIndex(m=>m.hp>0));
+  if(!o.trainer&&!o.safari)await abEntry(B.foe);else if(o.trainer&&!o.duel)await abEntry(B.foe);
   let result=null;
   while(!result){result=await battleTurn()}
   G.team.forEach(undoTransform);foes.forEach(undoTransform);
@@ -2448,11 +2460,11 @@ async function foeSendOut(first){if(B.me&&B.me.m)B.me.m.lm=0;const tr=B.o.traine
   if(!first){B.tr.x=420;await tween(B.tr,'x',0,380);const nx=(tr.next||[])[B.fi-1]||(B.fi===B.foes.length-1?'Mein letztes Animon! Gib alles, '+nm+'!':'Weiter geht\'s! Los, '+nm+'!');await bmsg(nx,0,tr.name)}
   const m=bmsg(tr.name+' schickt '+nm+' in den Kampf!',1100);
   await wait(250);const out=tween(B.tr,'x',420,420);await throwBallFx([760,120],[708,200]);
-  B.showFoe=true;Audio_.sfx('ok');await banim('appear','foe',460);await out;await m}
+  B.showFoe=true;Audio_.sfx('ok');await banim('appear','foe',460);await out;await m;if(B.me&&!B.meHidden)await abEntry(B.foe)}
 async function mySendOut(i){sendOut(i);if(B.me&&B.me.m)B.me.m.lm=0;B.meHidden=true;B.anims=B.anims.filter(a=>!(a.who==='me'&&a.kind==='hidden'));const nm=monName(B.me.m);
   const m=bmsg(B.o.duel?G.name+' schickt '+nm+' in den Kampf!':(B.turn===0&&B.pl.x>-400?'Los, ':'Du schaffst das, ')+nm+'!',900);
   await wait(200);const fromX=B.pl.x>-400?250:40;const out=tween(B.pl,'x',-420,420);await throwBallFx([fromX,300],[252,330]);
-  B.meHidden=false;Audio_.sfx('ok');await banim('appear','me',460);await out;await m}
+  B.meHidden=false;Audio_.sfx('ok');await banim('appear','me',460);await out;await m;if(!B.o.safari)await abEntry(B.me)}
 function flashIntro(){return new Promise(res=>{let t=0;const L={draw(){const a=Math.floor(t/5)%2;ctx.fillStyle=a?'rgba(255,255,255,.75)':'rgba(10,30,36,.85)';ctx.fillRect(0,0,W,H);
     const r=t*24;ctx.fillStyle='#0b1a20';for(let k=0;k<8;k++){ctx.save();ctx.translate(W/2,H/2);ctx.rotate(k*Math.PI/4+t/30);ctx.fillRect(0,-r/6,r*1.4,r/3);ctx.restore()}},
   update(){t++;if(t>48){popLayer(L);res()}}};pushLayer(L)})}
@@ -2599,7 +2611,7 @@ async function battleTurn(){
   B.me.flinch=B.foe.flinch=false;
   for(const o of order){if(o.s.m.hp<=0||o.t.m.hp<=0)continue;await useMove(o.s,o.t,o.n,o.who);const end=await checkFaints();if(end)return end}
   // Rundenende
-  for(const [s,who] of [[B.me,'me'],[B.foe,'foe']]){if(s.m.hp<=0)continue;
+  for(const [s,who] of [[B.me,'me'],[B.foe,'foe']]){if(s.m.hp<=0)continue;await abEndTurn(s);
     if(s.m.status==='brn'||s.m.status==='psn'){const d=Math.max(1,Math.floor(s.m.stats[0]/(s.m.status==='brn'?16:8)));s.m.hp=Math.max(0,s.m.hp-d);
       await bmsg(monName(s.m)+(s.m.status==='brn'?' leidet unter Verbrennung!':' leidet unter Gift!'),700);await tweenHP(s);const end=await checkFaints();if(end)return end}
     if(s.resT>0){s.resT--;if(s.resT===0){await bmsg('Der Kristallpanzer von '+monName(s.m)+' zerspringt.',800);s.res=0;if(who==='me')Audio_.play(battleTheme(B.o),true)}}}
@@ -2620,43 +2632,64 @@ async function useMove(s,t,n,who){const d=MV[n];const m=s.m;const tw=who==='me'?
   if(m.status==='par'&&Math.random()<.25){await bmsg(monName(m)+' ist paralysiert und kann sich nicht bewegen!',900);return}
   if(s.flinch){await bmsg(monName(m)+' schreckt zurück!',700);return}
   await bmsg((B.o.duel?monName(m)+' von '+(who==='me'?G.name:B.o.trainer.name):who==='foe'?(B.o.trainer?'Gegner ':'Wildes ')+m.sp:monName(m))+' setzt '+n+' ein!',650);
-  const hit=d.acc*ACC_MUL[6+s.st[0]]*(B.wx==='fog'&&d.acc<=100?.85:1);if(hit<100&&Math.random()*100>=hit){await bmsg('Daneben!',700);return}
+  const tab=abOf(t.m),sab=abOf(m);
+  const hit=d.acc*ACC_MUL[6+s.st[0]]*(B.wx==='fog'&&d.acc<=100?.85:1)*(d.acc<=100&&d.cat!=='X'?(tab==='tarnmantel'?.85:1)*(tab==='nebelschleier'&&B.wx==='fog'?.7:1):1);if(hit<100&&Math.random()*100>=hit){await bmsg('Daneben!',700);return}
   const isMain=s.resT>0&&mainMove(m)===n;
   const toks=parseEff(d.eff);
   if(d.cat!=='X'){
     await banim('lunge',who,300);
     const eff=SP[t.m.sp].types.reduce((a,ty)=>a*typeEff(d.type,ty),1);
     if(eff===0){await bmsg('Das hat keine Wirkung auf '+monName(t.m)+'…',900);return}
+    if(tab==='schwebe'&&d.type==='Boden'){await abMsg(t.m,monName(t.m)+' schwebt – die Attacke geht ins Leere!');return}
+    if((tab==='stromfang'&&d.type==='Elektro')||(tab==='wasserspeicher'&&d.type==='Wasser')){const h=Math.floor(t.m.stats[0]/4);t.m.hp=Math.min(t.m.stats[0],t.m.hp+h);Audio_.sfx('heal');await tweenHP(t);await abMsg(t.m,monName(t.m)+' nimmt die Energie auf und regeneriert sich!');return}
+    if(tab==='feuerfang'&&d.type==='Feuer'){t.ffBoost=1;await abMsg(t.m,monName(t.m)+' fängt das Feuer auf – seine Flammen lodern stärker!');return}
     const A=d.cat==='P'?stat(s,1):stat(s,3),D=d.cat==='P'?stat(t,2):stat(t,4);
-    const crit=Math.random()<.0625;const stab=SP[m.sp].types.includes(d.type)?1.5:1;
-    let dmg=((2*m.lv/5+2)*d.pow*A/D/50+2)*stab*eff*wxMul(d.type)*(crit?1.5:1)*(.85+Math.random()*.15);
-    if(d.cat==='P'&&m.status==='brn')dmg*=.5;if(t.resT>0)dmg*=.8;
-    dmg=Math.max(1,Math.floor(dmg));const before=t.m.hp;t.m.hp=Math.max(0,t.m.hp-dmg);const dealt=before-t.m.hp;
+    const crit=tab!=='panzerschale'&&Math.random()<(sab==='scharfblick'?.125:.0625);const stab=SP[m.sp].types.includes(d.type)?(sab==='anpassung'?2:1.5):1;
+    let abm=1;if(PINCH[sab]===d.type&&m.hp<=m.stats[0]/3)abm*=1.5;if(sab==='urkraft'&&d.cat==='P')abm*=1.2;if(sab==='geistesfokus'&&d.cat==='S')abm*=1.2;if(sab==='kniff'&&d.pow<=60)abm*=1.5;
+    if(sab==='rueckenwind'&&d.type==='Flug')abm*=1.3;if(sab==='kernhueter')abm*=1.2;if(s.ffBoost&&d.type==='Feuer')abm*=1.5;
+    if(tab==='dickfell'&&(d.type==='Feuer'||d.type==='Eis'))abm*=.5;if(tab==='drachenschuppe'&&d.cat==='S')abm*=.75;if(tab==='lichtschild'&&(d.type==='Geist'||d.type==='Unlicht'))abm*=.5;
+    let dmg=((2*m.lv/5+2)*d.pow*A/D/50+2)*stab*eff*wxMul(d.type)*abm*(crit?1.5:1)*(.85+Math.random()*.15);
+    if(d.cat==='P'&&m.status==='brn'&&sab!=='kampfgeist')dmg*=.5;if(t.resT>0)dmg*=.8;
+    dmg=Math.max(1,Math.floor(dmg));const before=t.m.hp;let sturdy=false;if(tab==='felsenfest'&&before===t.m.stats[0]&&dmg>=before){dmg=before-1;sturdy=true}
+    t.m.hp=Math.max(0,t.m.hp-dmg);const dealt=before-t.m.hp;
     Audio_.sfx(crit||eff>1?'crit':'hit');if(opt('anim',true))B.anims.push({kind:'hitfx',who:tw,start:performance.now(),ms:380,col:hexRGB(TYPE_COL[d.type])});await banim('hit',tw,380);await tweenHP(t);
     if(crit)await bmsg('Volltreffer!',600);if(eff>1)await bmsg('Das ist sehr effektiv!',700);else if(eff<1)await bmsg('Das ist nicht sehr effektiv …',700);
+    if(sturdy)await abMsg(t.m,monName(t.m)+' hält dem Treffer stand!');
+    if(d.cat==='P'&&m.hp>0&&t.m.hp>0){const c={statik:'par',giftdorn:'psn',flammenleib:'brn'}[tab];
+      if(c&&!m.status&&Math.random()<.3){await abMsg(t.m,'Die Berührung schadet '+monName(m)+'!');await inflict(s,c)}
+      if(tab==='sporen'&&!m.status&&Math.random()<.3){await abMsg(t.m,'Sporen rieseln auf '+monName(m)+'!');await inflict(s,['psn','par','slp'][rnd(3)])}
+      if(tab==='frosthaut'&&Math.random()<.5){await abMsg(t.m,'Die Kälte lähmt '+monName(m)+'!');await stage(s,'ini',-1)}}
     gainRes(s,dealt/t.m.stats[0]*60,who);gainRes(t,dealt/t.m.stats[0]*80,tw);
     for(const tk of toks){let mt;
-      if((mt=tk.match(/^recoil(\d+)$/))){const r=Math.max(1,Math.floor(dealt*mt[1]/100));m.hp=Math.max(0,m.hp-r);await bmsg(monName(m)+' wird vom Rückstoß getroffen!',700);await tweenHP(s)}
+      if((mt=tk.match(/^recoil(\d+)$/))&&sab!=='felskopf'){const r=Math.max(1,Math.floor(dealt*mt[1]/100));m.hp=Math.max(0,m.hp-r);await bmsg(monName(m)+' wird vom Rückstoß getroffen!',700);await tweenHP(s)}
       if((mt=tk.match(/^s(atk|def|spa|spd|ini|acc)([+-]\d)(?::(\d+))?$/))&&m.hp>0&&(!mt[3]||Math.random()*100<+mt[3]))await stage(s,mt[1],+mt[2]);
-      if((mt=tk.match(/^drain(\d+)$/))&&m.hp>0){const r=Math.max(1,Math.floor(dealt*mt[1]/100));m.hp=Math.min(m.stats[0],m.hp+r);await bmsg(monName(m)+' saugt Energie ab!',700);await tweenHP(s)}}
+      if((mt=tk.match(/^drain(\d+)$/))&&m.hp>0){const r=Math.max(1,Math.floor(dealt*mt[1]/100*(sab==='saugwurzel'?2:1)));m.hp=Math.min(m.stats[0],m.hp+r);await bmsg(monName(m)+' saugt Energie ab!',700);await tweenHP(s)}}
     if(t.m.hp>0){let had=false;for(const tk of toks){let mt;
-      if((mt=tk.match(/^(brn|psn|par|slp)(\d+)$/))){had=true;if(isMain||Math.random()*100<+mt[2])await inflict(t,mt[1])}
-      if((mt=tk.match(/^t(atk|def|spa|spd|ini|acc)([+-]\d)(?::(\d+))?$/))){had=true;if(isMain||!mt[3]||Math.random()*100<+mt[3])await stage(t,mt[1],+mt[2])}
-      if((mt=tk.match(/^flinch(\d+)$/))){had=true;if((isMain||Math.random()*100<+mt[1]))t.flinch=true}}
+      const lk=sab==='glueck'?2:1;
+      if((mt=tk.match(/^(brn|psn|par|slp)(\d+)$/))){had=true;if(isMain||Math.random()*100<+mt[2]*lk)await inflict(t,mt[1])}
+      if((mt=tk.match(/^t(atk|def|spa|spd|ini|acc)([+-]\d)(?::(\d+))?$/))){had=true;if(isMain||!mt[3]||Math.random()*100<+mt[3]*lk)await foeStage(t,mt[1],+mt[2])}
+      if((mt=tk.match(/^flinch(\d+)$/))){had=true;if((isMain||Math.random()*100<+mt[1]*lk)&&tab!=='standhaft')t.flinch=true}}
       if(isMain&&!had)await stage(t,d.cat==='P'?'def':'spd',-1)}
   }else{
     for(const tk of toks){let mt;
       if((mt=tk.match(/^(brn|psn|par|slp)$/))){if(t.m.status){await bmsg('Es hat keine Wirkung …',700)}else await inflict(t,mt[1],true)}
-      else if((mt=tk.match(/^t(atk|def|spa|spd|ini|acc)([+-]\d)/)))await stage(t,mt[1],+mt[2]);
+      else if((mt=tk.match(/^t(atk|def|spa|spd|ini|acc)([+-]\d)/)))await foeStage(t,mt[1],+mt[2]);
       else if((mt=tk.match(/^(atk|def|spa|spd|ini)\+(\d)$/)))await stage(s,mt[1],+mt[2]);
       else if(tk==='transform')await doTransform(s,t,who);
       else if((mt=tk.match(/^heal(\d+)$/))){if(m.hp>=m.stats[0]){await bmsg('Die KP sind bereits voll.',700)}else{m.hp=Math.min(m.stats[0],m.hp+Math.floor(m.stats[0]*mt[1]/100));Audio_.sfx('heal');await tweenHP(s);await bmsg(monName(m)+' regeneriert sich.',700)}}}}}
 function hexRGB(h){const v=parseInt(h.slice(1),16);return ((v>>16)&255)+','+((v>>8)&255)+','+(v&255)}
-function gainRes(s,v,who){if(s.resT>0||B.o.duel)return;if(who==='me'&&!G.flags.shard)return;if(who==='foe'&&!(B.o.trainer&&B.o.trainer.res))return;s.res=Math.min(100,s.res+v)}
+function gainRes(s,v,who){if(s.resT>0||B.o.duel)return;if(abOf(s.m)==='kristallklang')v*=1.5;if(who==='me'&&!G.flags.shard)return;if(who==='foe'&&!(B.o.trainer&&B.o.trainer.res))return;s.res=Math.min(100,s.res+v)}
 async function inflict(t,st,announceFail){if(t.m.status){return}
+  {const ab=abOf(t.m);if(ab==='kernhueter'||(ab==='gegengift'&&st==='psn')||(ab==='wachsam'&&st==='slp')){if(announceFail||true)await abMsg(t.m,monName(t.m)+' ist dagegen geschützt.');return}}
   const types=SP[t.m.sp].types;if((st==='brn'&&types.includes('Feuer'))||(st==='psn'&&(types.includes('Gift')||types.includes('Stahl')))||(st==='par'&&types.includes('Elektro'))){if(announceFail)await bmsg('Es hat keine Wirkung …',700);return}
   t.m.status=st;if(st==='slp')t.slp=1+rnd(3);
   await bmsg(monName(t.m)+{brn:' erleidet Verbrennungen!',psn:' wurde vergiftet!',par:' ist paralysiert!',slp:' ist eingeschlafen!'}[st],800)}
+async function foeStage(t,k,v){if(v<0&&abOf(t.m)==='spiegelbild'){await abMsg(t.m,'Spiegelbild! '+monName(t.m)+'s Werte bleiben unverändert.');return}return stage(t,k,v)}
+async function abEntry(s){if(!B||B.o.duel||!s||!s.m||s.m.hp<=0)return;const o=s===B.me?B.foe:B.me;if(!o||!o.m||o.m.hp<=0)return;const ab=abOf(s.m);
+  if(ab==='drohgebaerde'){await abMsg(s.m,monName(s.m)+' baut sich drohend auf!');await foeStage(o,'atk',-1)}}
+async function abEndTurn(s){const m=s.m,ab=abOf(m);if(m.hp<=0)return;
+  if(ab==='selbstheilung'&&m.hp<m.stats[0]){m.hp=Math.min(m.stats[0],m.hp+Math.max(1,Math.floor(m.stats[0]/16)));await tweenHP(s);await abMsg(m,monName(m)+' regeneriert sich.')}
+  if(ab==='zeitschleife'&&m.status&&Math.random()<.3){m.status=null;await abMsg(m,'Die Zeit dreht sich zurück – '+monName(m)+' ist wieder gesund!')}}
 async function stage(s,k,v){const i=SKEY[k];const old=s.st[i];s.st[i]=Math.max(-6,Math.min(6,old+v));const nm={acc:'Genauigkeit',atk:'Angriff',def:'Verteidigung',spa:'Spezial-Angriff',spd:'Spezial-Verteidigung',ini:'Initiative'}[k];
   if(old===s.st[i]){await bmsg(nm+' von '+monName(s.m)+' kann sich nicht weiter verändern.',700);return}
   await bmsg(nm+' von '+monName(s.m)+(v>1?' steigt stark!':v>0?' steigt!':v<-1?' sinkt stark!':' sinkt!'),700)}
@@ -2768,7 +2801,7 @@ function evoScene(m){return new Promise(res=>{const from=SP[m.sp],to=SP[m.pendin
 const SAVE_KEY='aetheria_save_v1';
 function newGame(){G={opts:{eff:true},name:'Ari',map:'home',x:2,y:3,dir:'down',team:[],boxes:[Array(30).fill(null),Array(30).fill(null)],bag:{},money:500,badges:[],flags:{},dex:{},steps:0,lastHeal:{map:'home',x:5,y:5}}}
 function saveGame(){if(Duel.active)return false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(G));return true}catch(e){return false}}
-function loadGame(){try{const s=localStorage.getItem(SAVE_KEY);if(!s)return false;G=JSON.parse(s);migrateSave();G.opts=G.opts||{eff:true};if(G.opts.vol!==undefined)Audio_.setVol(G.opts.vol);[...G.team,...G.boxes.flat()].forEach(m=>{if(!m)return;if(m.g===undefined)m.g=monGender(m.sp);if(m.nat===undefined){m.nat=NEUTRAL_NATS[rnd(5)];refreshStats(m)}});return true}catch(e){return false}}
+function loadGame(){try{const s=localStorage.getItem(SAVE_KEY);if(!s)return false;G=JSON.parse(s);migrateSave();G.opts=G.opts||{eff:true};if(G.opts.vol!==undefined)Audio_.setVol(G.opts.vol);[...G.team,...G.boxes.flat()].forEach(m=>{if(!m)return;abOf(m);if(m.g===undefined)m.g=monGender(m.sp);if(m.nat===undefined){m.nat=NEUTRAL_NATS[rnd(5)];refreshStats(m)}});return true}catch(e){return false}}
 function migrateSave(){G.flags=G.flags||{};G.bag=G.bag||{};const notes=[],hints=[];
   delete G.bag['Rasereikristall'];delete G.rageLure;delete G._synDrop;
   if(!G.visited){G.visited={};const b=G.badges.length;const order=[['wurzeltal',0],['bluetenhain',0],['glutstein',1],['coralia',2],['lianenheim',3],['stahlwerk',3],['perlinsel',3],['kristallposten',4],['sonnenrast',5],['irrlicht',5],['nordkap',6],['kloster',7],['ligaLobby',8]];
