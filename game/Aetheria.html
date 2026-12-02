@@ -3666,7 +3666,7 @@ function mangroveRoot(g){px(g,6,0,'#5b4126',4,12);px(g,4,10,'#5b4126',2,8);px(g,
   for(let k=0;k<5;k++)px(g,1+k*3,0,k%2?'#2f6b2f':'#3f8a3a',4,4)}
 function obsidian(g){px(g,3,6,'#1a171c',10,10);px(g,5,3,'#2a252e',6,4);px(g,6,4,'#5d566a',2,4);px(g,3,15,'#111',10,1)}
 PSPR['§']=['sunpillar',sunPillar,16,32];PSPR['°']=['glasscrystal',glassCrystal,16,22];PSPR['Ö']=['mangrove',mangroveRoot,16,20];PSPR['ê']=['obsidian',obsidian,16,16];
-['§','°','Ö','ê','Ä'].forEach(c=>{SOLID.add(c);OBJCHARS.add(c)});['ä','ö','ü','é','Ü'].forEach(c=>{GSUF[c]=GSUF[':']});
+['§','°','Ö','ê'].forEach(c=>{SOLID.add(c);OBJCHARS.add(c)});SOLID.add('Ä');['ä','ö','ü','é','Ü'].forEach(c=>{GSUF[c]=GSUF[':']});
 
 // ---------- Neue Animon (38), passend an den Dex angehängt ----------
 const SOL_CHAINS=[
@@ -3917,38 +3917,101 @@ solTown('astrum','Sternwarte Astrum',{tree:'t',houses:2,houseBld:'houseKloster',
 
 
 // =====================================================================================
-// Zwischenrouten: Höhlengänge mit weichem Biom-Übergang (wie Glutstollen & Co. in Veldora)
-// Links Boden der Herkunftsstadt, in der Mitte Höhlenboden, rechts Boden der Zielstadt.
-// Eine Kristallschleuse kürzt den Weg ab, sobald man das Siegel der Zielstadt besitzt.
+// Zwischenrouten – jede individuell gestaltet (Karten in TMAPS, entworfen und auf Durchgängigkeit geprüft)
 // =====================================================================================
-const SOL_TRANS_TPL=["OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO","OOOOOOOOaOcrOOrcOOOOOOOOOOOOOO","OOO.....*kkkkkkOOOOOOOOOOOOOOO","OOO.\"\".*.kkkkkkOOOOOOOOOOOOOOO","OOO.\".OOOOOcOkkOOOOOOO^OOOrOOO","..\"...OOOOcOOkkOrOOOO;;;;;;;;;",".\".......3kkkkkkkk3k;;;;;;;;;;","......OaOOOOOkkOcOcO^;;;;;;;;;","OOOOOOOOOOOOOkkrrOOOO;;^OOOOOO","OOOOOOOOOOOOOkkOOOrOO;;OOOOOOO","OOOOOOOOOOOOOkkkkkkk;;;OOOOOOO","OOOOOOOOOOOOOkkkkkkk;;;OOOOOOO","OOOOOOOOOOOOOOOOOOOO^OOOOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO"];
-function solTransition(id,name,from,to,o){const A=MAPS[from],B=MAPS[to];
-  const rows=SOL_TRANS_TPL.map(r=>[...r].map(c=>c==='.'?o.ga:c===';'?o.gb:c==='*'?o.ga:c==='^'?o.gb:c==='a'?(o.dc||'r'):c).join(''));
-  const m=caveMap(id,rows,{name,floor:'k'+o.ga+o.gb,enc:o.enc,gate:()=>badges2().includes(o.badge),gateMsg:'Eine Kristallschleuse aus Sonnenglas. Sie öffnet sich erst mit dem Siegel „'+o.badge+'“ – dann ist der Gang viel kürzer.',items:o.items});
-  m.region=2;SOL_IDS.push(id);if(o.heat)m.heat=1;if(o.dark)m.dark=1;
-  // Seiteneingänge in den beiden Städten freilegen
-  const open=(t,side)=>{const x0=side==='east'?t.w-2:0;for(let y=11;y<=13;y++)for(let x=x0;x<x0+2;x++)t.cells[y][x]=y===11?t.ground:(t.cells[12][Math.floor(t.w/2)]||t.ground);
-    for(let y=11;y<=13;y++){const xs=side==='east'?[t.w-3,t.w-4]:[2,3];xs.forEach(x=>{if(SOLID.has(t.cells[y][x]))t.cells[y][x]=t.ground})}};
-  open(A,'east');open(B,'west');
-  A.warp(A.w-1,11,1,3,id,1,0,'right');A.warps[A.warps.length-1].keepY=-6;
-  {const need={salzbruck:1,mangrovia:2,vitrea:3,helion:4,aurum:5,specula:6,moderbad:7,zenit:8}[from];if(need){const w=A.warps[A.warps.length-1];w.cond=()=>badges2().length>=need;w.msg='Ein Wächter hält dich auf: „Erst das Siegel dieser Stadt, dann geht es weiter.“'}}
-  m.warp(0,5,1,3,from,A.w-2,0,'left');m.warps[m.warps.length-1].keepY=6;
-  m.warp(29,5,1,3,to,1,0,'right');m.warps[m.warps.length-1].keepY=6;
-  B.warp(0,11,1,3,id,28,0,'left');B.warps[B.warps.length-1].keepY=-6;
-  return m}
-solTransition('salzwurzelgang','Salzwurzelgang','salzbruck','mangrovia',{ga:'ä',gb:'.',da:'r',db:'(',dc:'c',badge:'Panzer',
-  enc:[['Salzkrebs',22,10,13],['Mangrovenkrabbe',18,11,14],['Zirpling',18,10,13],['Boxbeutel',14,10,13],['Flatterling',14,10,13]],items:[[8,2,'Supertrank',2],[13,11,'Resonanz-Sphäre',3]]});
-solTransition('glasgrotte','Glasgrotte','mangrovia','vitrea',{ga:'.',gb:'ö',da:'(',db:'°',dc:'c',badge:'Glanz',heat:1,
-  enc:[['Glasfalter',22,16,19],['Mangrovenkrabbe',16,16,18],['Zikadra',14,17,19],['Glaskolibri',16,17,20],['Kristallit',10,16,19]],items:[[8,2,'Mega-Sphäre',2],[13,11,'Hypertrank',1]]});
-solTransition('tempelkatakomben','Tempelkatakomben','mirad','helion',{ga:':',gb:'ü',da:'/',db:'§',dc:'§',badge:'Orakel',dark:1,
-  enc:[['Sanduhrling',22,22,25],['Tempelkatze',20,22,25],['Mumiak',16,22,25],['Uhrwerkling',12,23,25],['Dattelratz',14,22,24]],items:[[8,2,'Hypertrank',2],[13,11,'Ultra-Sphäre',2]]});
-solTransition('erzgang','Erzgang','helion','aurum',{ga:'ü',gb:';',da:'§',db:'ê',dc:'c',badge:'Amboss',
-  enc:[['Erzkäfer',24,26,29],['Uhrwerkling',16,26,29],['Kieselbub',18,26,28],['Tempelkatze',14,26,28],['Maulwurz',12,26,29]],items:[[8,2,'Hypertrank',2],[13,11,'Sonderbonbon',1]]});
-solTransition('spiegelgrotte','Spiegelgrotte','specula','rabenruh',{ga:'Ü',gb:'.',da:'°',db:'E',dc:'c',badge:'Spiegel',dark:1,
-  enc:[['Spiegelfuchs',22,38,41],['Mottlicht',22,38,41],['Nachtflügel',16,38,41],['Flatterling',14,38,40]],items:[[8,2,'Top-Trank',1],[13,11,'Ultra-Sphäre',2]]});
-solTransition('nebelkamin','Nebelkamin','moderbad','zenit',{ga:'y',gb:'.',da:'a',db:'r',dc:'c',badge:'Zenit',
-  enc:[['Moderschleim',16,44,47],['Giftrochen',12,44,46],['Bröckor',20,45,48],['Zenitfalke',10,46,48],['Sturmmöwe',18,44,47]],items:[[8,2,'Top-Beleber',1],[13,11,'Hypertrank',2]]});
-for(const id of ['salzwurzelgang','glasgrotte','tempelkatakomben','erzgang','spiegelgrotte','nebelkamin'])MAPS[id].enc.list=MAPS[id].enc.list.filter(e=>SP[e[0]]);
+const TMAPS={"urbaum1":["ææææææææææææææææææææææææææææ","ææÆÆÆÆæææææææææææææææÆæÆÆÆææ","ææÆÆÆÆÆ°ææææææðææææÆÆÆÆÆÆÆææ","ææÆÆÆÆÆÆÆÆæææðððææµÆÆÆÆÆÆæææ","ææÆÆÆÆÆÆÆµÆææðððæÆÆÆÆÆÆÆÆÆææ","ææÆÆÆÆÆÆÆÆÆææðððææÆÆÆÆÆÆÆæææ","ææµÆÆÆÆÆÆÆÆææðððæææÆœÆÆÆææææ","æÆÆÆÆÆÆÆÆÆÆÆæðððææææÆÆÆÆÆæææ","ææÆÆœÆÆÆÆÆÆææðððæææÆÆ°ÆÆÆÆææ","ææÆÆÆÆÆÆœÆÆææðððææÆÆÆÆÆÆÆµÆæ","ææÆÆÆÆÆÆÆÆÆæææðææææÆÆÆÆœÆÆææ","æææÆÆÆÆÆÆÆææææææææææÆÆÆÆÆæææ","ææææÆÆÆæææææææææææææææÆÆææææ","ææææÆÆææææææææææææææææÆÆææææ","ææææÆÆææææææææææææææææÆÆææææ"],"urbaum2":["ææææææææææææææææææææææææææææææ","ææÆÆÆÆÆÆæææææææææææææææææÆÆæææ","ææÆÆÆÆÆÆææææææðææææææææææÆÆæææ","ææÆÆææææææææææðææææææææææÆÆæææ","ææÆÆÆÆÆÆÆÆæææðððæææææææææÆÆæææ","ææÆÆÆµÆÆÆÆæææðððæææææææææÆÆæææ","ææææÆÆÆÆÆÆæææðððæÆÆÆÆÆÆÆÆÆÆæææ","æææææÆÆÆÆÆæææðððæ°ÆÆÆœÆÆÆÆææææ","æææÆÆÆÆÆÆÆæææðððææææÆÆæææææµææ","æææÆÆÆÆÆÆææææðððææææÆÆææææææææ","æææÆÆææææœæææðððææææÆÆÆÆÆÆÆÆææ","æææÆÆæææææææææðæææææÆÆÆÆÆÆÆÆææ","æææÆÆÆÆÆÆÆÆæææðæææææÆÆÆÆÆæÆÆææ","æææÆµÆÆÆÆÆÆææææææææÆÆÆÆµÆÆÆÆææ","æææææææææÆÆæææææææææÆÆÆÆÆæÆÆææ","ææææææææææææææææææææææææææææææ"],"urbaum3":["ææææææææææææææææææææææææææææææææ","ææÆÆÆææææææææææææææææææææææÆÆÆææ","ææÆÆÆææææææææææææææææææææææÆÆÆææ","ææÆÆÆæææææÆÆÆÆÆ~~ÆÆÆÆÆÆææææÆÆÆææ","ææÆÆÆæÆÆÆÆÆœÆÆÆ~~ÆÆÆœÆÆÆÆÆÆÆÆÆææ","ææææÆœÆÆÆÆÆÆÆÆÆ~~ÆÆÆÆÆÆÆÆÆÆÆÆæææ","æææÆÆÆÆÆÆÆÆÆÆÆÆ~~ÆÆÆÆÆÆÆÆÆœÆÆÆææ","ææÆÆÆÆÆÆÆÆÆÆÆÆÆ~~ÆÆÆÆÆÆÆÆÆÆÆÆÆÆæ","ææÆµÆÆ~~~~~ÆÆÆBBBBÆÆÆÆ~~~~~ÆÆÆÆæ","ææÆÆÆ~~~°~~~ÆÆÆ~~ÆÆÆÆ~~~°~~~µÆÆæ","æææÆÆÆ~~~~~ÆÆÆÆ~~ÆÆÆÆÆ~~~~~ÆÆÆææ","ææææÆÆÆÆÆÆÆÆÆÆÆ~~ÆÆÆÆÆÆÆÆÆÆÆÆæææ","ææææææÆÆÆÆÆÆœÆÆ~~ÆÆœÆÆÆÆÆÆÆæææææ","ææææææææææµÆÆÆÆÆÆÆÆÆÆÆµæææææææææ","ææææææææææææææææææææææææææææææææ"],"wurzelwald":["ää:ä:::........ØØØ......................","ää::::::.......ØØØ......................","äää::::........ØØØ......................","ääää::::..(....ØØØ.\"\"\"\"\".........\"\"\"\"...","äää:::\"\".......ØØØ.\"\"\"\"\".........\"\"\"\"...","äää::::\".......ØØØ...............\"\"\"\"...","ääää::::.......ßßß......................","äää::::.=======ßßß==============........","ää:ä:::.=======ØØØ==============.....(..","äää:::::==..(..ØØØ.(......(.............","äää::::.==.....ØØØ......................","äää:::::==.....ØØØØØØØØØØØØØØØØØØØØØØØØØ","==========.....ØØØØØØØØØØØØØØØØØØØØØØØØØ","=========......ØØØ........ØØ............","ää::::::.......ØØØ...\"\"\"(.ØØ............","äää::::........ØØØ...\"\"\"..ØØ........(...","ääää:(:........ØØØ........ØØ............","ää::::.........ØØØ........ØØ............","äää:::.........ØØØ.....===ßß=======.....","ääää:::........ØØØ.....===ßß=======.....","äää:::\":.......ØØØ.....==.ØØ..=====.....","äää:::\"\".......ØØØ..=====.ØØ..====.\"\"\"..","ääää:::\"...(...ØØØ..====..ØØ.......\"\"\"..","äää::::........ØØØ........ØØ.(.......(..","ää:ä:::........ØØØ........ØØ............","äää::::........ØØØ........ØØ............"],"wurzelhoehle":["OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO","OOkkOOOOOOOOOOOOOOOOOOOOOOOkkO","OOkkOOOOkkkkkkkkOOOOOOOOOOOkkO","OOkkOOOOkkkœkkkkOOOOOOOOOOOkµO","OOkµOOOOkkOOOOkµOOOOOOOOOOOkkO","OOkkkkkkkkOOOOkkOOOOkkkkkkkkkO","OOkkœkkkkOOOOOkkOOOOkµkkkœkkOO","OOOOOOOOOOkkkkkkOOOOkkOOOOOOOO","OOOOOOOOOOkkkkkkœOOOkkOOOOOOOO","OOOOOOOOOOOOOOkkOOOOkkœOOOOOOO","OOOOOOkkkkkkkkkkOOOOkkOOOOOOOO","OOOOOOkµkkkkkkkOOOOOkkOOOOOOOO","OOOOOOkkkœkkkkkkkkkkkkOOOOOOOO","OOOOOOkkkkkkkkkkkkkkkOOOOOOOOO"],"glasgrotte":["OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO","OOOOOOOOOOOOOkkk~~~~~kkkOOOOOOOOOOOO","OOOOOOOOOOkk~~~~~~~~~~~~~kkOOOOOOOOO","OOOOOOOO.~~~~~~~~~~~~~~~~~~~kOOOOOOO","OOOOOOO.~~~~~~~~~~°~~~~~~~~~~öOOOOOO","OOOOOO.~~~~~~~~~~~~~~~~~~°~~~~öOOOOO","OOOOOc~~~~~~~~°~~~~~~~~~~~~~~~~öOOOO","........~~~~~~~~~~~~~~~~~~~~kööööööö","......BBBBBBBBBBBBBBBBBBBBBBBBöööööö","........~~~~~~~~~~~~~~~~~~~~öööööööö","OOOOO.~~~~~~~~~~~~~~~~°~~~~~~~cöOOOO","OOOOOO.~~~~°~~~~~~~~~~~~~~~~~~öOOOOO","OOOOOOO.~~~~~~~~~~~~~~~~~~~~~öOOOOOO","OOOOOOOO.~~~~~~~~~~~~~~~~~~~öOOOOOOO","OOOOOOOOOOkk~~~~~~~~~~~~~kkOOOOOOOOO","OOOOOOOOOOOOOkkk~~~~~kkkOOOOOOOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO"],"tempelkatakomben":["ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ","ÄÄÄÄÄÄVüüVÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ","ÄÄÄÄÄÄüüüüÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄüVüüVÄÄ","ÄÄÄÄÄÄüüüüüüüüüüüüUüüÄÄÄÄÄÄÄÄÄÄüüüüüÄÄ","ÄÄÄÄÄÄüUüüüüüüüüüüüü§ÄÄÄÄÄÄÄÄÄÄüüüüüÄÄ","ÄÄÄÄÄÄÄÄÄÄüüÄÄÄÄÄÄÄüüÄÄÄÄÄÄÄÄÄÄüüUüüÄÄ",":::::ÄÄÄÄÄ§üÄüüUüÄÄüüüVüüVÄÄÄÄÄÄÄüüüüü","::::üüüüüüüüüüVüüÄÄüüüüüüüÄÄüüüüüüüüüü","::::üüüüüüüÄüüüüüÄÄüüüüUüüÄÄüüüüüüüüüü","ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄüüÄÄÄÄÄÄÄüüÄÄÄÄÄÄÄÄ","ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄüüÄÄÄÄÄÄ§üüÄÄÄÄÄÄÄÄ","ÄÄÄÄÄÄÄÄÄÄÄÄüüüüüüüüüüüüüüüüüüüüüüüüÄÄ","ÄÄÄÄÄÄÄÄÄÄÄÄüüüüüüüüüüüüüüüüUÄüüüüüüÄÄ","ÄÄÄÄÄÄÄÄÄÄÄÄüVüüüÄÄÄÄÄÄÄÄÄÄÄÄÄüVüüüVÄÄ","ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ"],"erzgang":["OOOOOOOOO^^OOOOOOOOOOOOOOO^^OOOOOOOOOOOO","OOOOOOOOO^^OOOOOOOOOOOOOOO^^OOOOOOOOOOOO","OOOOOkkkk^^kkkkkOOOOOOOOOO^^OOOOOOOOOOOO","OOOOOkkkkBBkckkkOOOOOOkkkk^^kkkkk;OOOOOO","OOOOOkLkkBBkkkkkOOOOOOkkkkBBkkck;;OOOOOO","OOOOOkkkO^^OOkkkOOOOOOkkLkBBkêkkk;OOOOOO","OOOOOkkkO^^OOkkkkqkkOOkkkO^^OOOkk;OOOOOO","üüüükkkkO^^OOkkkkkkkOOkkkO^^OOO;;;OOOOOO","üüüüükOOO^^OOkêkkkkkOOkkkO^^OOOkk;;;;;;;","üüüükkOOO^^OOkkkkkkqOOkkkO^^OOOkk;;;;;;;","OOOOOOOOO^^OOkkkOOOOOOkkkO^^OOO;;L;;;;;;","OOOOOOOOO^^OOkkLOOOOOOkêkO^^OOOOOO;;;;OO","OOOOOOOOO^^OOkkkkkkkkkkkkO^^OOOOOO;;q;OO","OOOOOOOOO^^OOkkkkkkkkkkOOO^^OOOOOOOOOOOO","OOOOOOOOO^^OOkkkkkkkkkkOOO^^OOOOOOOOOOOO","OOOOOOOOO^^OOOOOOOOOOOOOOO^^OOOOOOOOOOOO"],"spiegelgrotte":["OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOOOcOOOOOO","OOOOOOOOcOOOOOOOOOOOÜÜÜÜÜÜÜ..OOO","OOOOOOÜÜÜÜÜÜÜÜÜÜOOOOÜÜÜÜÜÜ.Ü.OOO","OOOOOOÜÜÜÜÜÜÜÜÜÜOOOOÜÜOÜÜÜOÜEOOO","OOOOOOÜÜOÜÜÜOOÜÜOOOOÜÜÜÜ&Ü...OOO","OOOOOOÜÜÜÜ&ÜÜOÜÜOcOOÜÜOÜÜÜO..OOO","OOOOOOÜÜOÜÜÜOOÜÜÜÜÜÜÜÜOOÜOO..OOO","OOOOOOÜÜOOOOOOÜÜÜÜÜÜÜOOOOOO..cOO","ÜÜÜÜÜÜÜÜOOOOOOOOOOOOOOOOOOO.....","ÜÜÜÜÜÜÜOOOOOOOOOOOOOOOOOOOO.....","ÜÜÜÜÜÜÜÜOOOOOOOOOOOOOOOOOOOÜ....","OOOOOOÜÜOOOOOOÜÜÜÜÜOOOOOOOOÜ.cOO","OOOOOOÜÜOÜÜÜOOÜÜÜÜÜOcOOOÜOO..OOO","OOOOOOÜÜÜÜ&ÜÜOÜÜOcOOOOOÜÜÜOÜ.OOO","OOOOOOÜÜOÜÜÜOOÜÜOOOOÜÜÜÜ&ÜÜÜ.OOO","OOOOOOÜÜÜÜÜÜÜÜÜÜOOOOÜÜOÜÜÜO.EOOO","OOOOOOÜÜÜÜÜÜÜÜÜÜOOOOÜÜÜÜÜÜÜÜ.OOO","OOOOOOOOcOOOOOOOOOOOÜÜÜÜÜÜÜ..OOO","OOOOOOOOOOOOOOOOOOOOOOOOOcOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO"],"nebelkamin":["OOOOOOOOOOOOOOOOOOOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOO","OOOOOOOOOOOOOOOOOOOOO...","OOOOOOO.................","OOOOOOO.................","OOOOOOO..OOOOOOOOOOOOOOO","OOOOOOO..OOOOOOOOOOOOOOO","OOOOOOOk.OOOOOOOOOOOOOOO","OOOOOOOkkkkkkkkkkkkkkOOO","OOOOOOOkkkkkkkkkGkkkkOOO","OOOOOOOOOOOOOOOOOOOkkOOO","OOOOOOOOOOOOOOOOOOOkkOOO","OOOOOOOOOOOOOOOOOOOkkOOO","OOOOOOOOOOOOOOOOOOOkkOOO","OOOOkkkkkkkkkkkkkkkkkOOO","OOOOkkkkkGkkkkkkkkkkOOOO","OOOOkkOOOOkkkkkOOOOOOOOO","OOOOkkOOOkkkckkkOOOOOOOO","OOOOkkOOOOkkkkkOOOOOOOOO","OOOOkkOOOOOOOOOOOOOOOOOO","OOOOkkkkkkkkkkkkkkkOOOOO","OOOOkkkkkkkkkkGkkkkOOOOO","OOOOOOOOOOOOOOOOOkkOOOOO","OOOOOOOOOOOOOOOOOkkOOOOO","OOOOOOOOOOOOOOOOOkkOOOOO","OOOOOOkkkkkkkkkkkkkOOOOO","OOOOOOkkkkGkkkkkkkOOOOOO","OOOOOOykOOOOOOOOOOOOOOOO","yyyOOOyyOOOyOOOOOOOOOOOO","yyyyyyyyyyyyyyyOOOOOOOOO","yyayyyyyyyyyyyyyOOOOOOOO","OOOOOOOOyyyyyayOOOOOOOOO","OOOOOOOOOOOyOOOOOOOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOO","OOOOOOOOOOOOOOOOOOOOOOOO"]};
+// --- neue Kacheln: Schlucht, Hängebrücken, Baumhöhle ---
+function solTile(key,fn,sx,sy){ctx.drawImage(ptile(key,fn),sx,sy,TS,TS)}
+function chasmBg(g,v){px(g,0,0,'#0c1a0f',16,16);for(let k=0;k<14;k++)px(g,(k*7+v*3)%16,(k*5+v)%16,k%3?'#081209':'#13261a');}
+PGROUND['Ø']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%4;const lip=cell(m,x,y-1)!=='Ø'&&cell(m,x,y-1)!=='ß'&&cell(m,x,y-1)!=='ø';
+  solTile('t_chasm'+v+(lip?'L':''),g=>{chasmBg(g,v);if(lip){px(g,0,0,'#3c2a18',16,3);px(g,0,3,'#2a1d10',16,1);for(let k=0;k<4;k++)px(g,2+k*4,4,'#2f6b2f',1,3+((k+v)%3)*2)}else if(v===1){px(g,5,0,'#2f6b2f',1,9);px(g,4,9,'#3f8a3a',3,2)}},sx,sy)};
+PGROUND['ß']=(m,x,y,sx,sy)=>solTile('t_bridgeH'+(hsh(x,y)%2),g=>{chasmBg(g,1);for(let i=0;i<16;i+=3)px(g,i,4,i%6?'#8a5a2b':'#6e4520',2,9);px(g,0,3,'#d8c08a',16,1);px(g,0,13,'#d8c08a',16,1);px(g,0,12,'#4a3018',16,1)},sx,sy);
+PGROUND['ø']=(m,x,y,sx,sy)=>solTile('t_bridgeV'+(hsh(x,y)%2),g=>{chasmBg(g,2);for(let j=0;j<16;j+=3)px(g,4,j,j%6?'#8a5a2b':'#6e4520',9,2);px(g,3,0,'#d8c08a',1,16);px(g,12,0,'#d8c08a',1,16)},sx,sy);
+PGROUND['æ']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%3;solTile('t_bark'+v,g=>{px(g,0,0,'#4a2f1a',16,16);for(let i=0;i<16;i+=4)px(g,i+(v%2),0,'#3a2414',1,16);px(g,7,3+v*3,'#5c3b22',2,5);px(g,12,9-v,'#2c1b0e',2,3)},sx,sy)};
+PGROUND['Æ']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%4;solTile('t_wood'+v,g=>{px(g,0,0,'#a0703f',16,16);px(g,0,7+v%2,'#8a5d32',16,1);px(g,0,15,'#7a512b',16,1);if(v===0){px(g,4,3,'#7a512b',6,1);px(g,3,4,'#7a512b',1,2);px(g,10,4,'#7a512b',1,2);px(g,4,6,'#7a512b',6,1)}if(v===2)px(g,11,10,'#b88550',3,2)},sx,sy)};
+PGROUND['œ']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%2;solTile('t_root'+v,g=>{px(g,0,0,'#a0703f',16,16);px(g,0,7,'#8a5d32',16,1);const c='#5b3a1e',d='#3e2712';
+  for(let i=0;i<16;i++){const yy=v?Math.round(4+i*.55):Math.round(12-i*.55);px(g,i,yy,c,1,4);px(g,i,yy+3,d,1,1)}px(g,v?3:9,v?10:3,c,4,3)},sx,sy)};
+PGROUND['ð']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%3;solTile('t_heart'+v,g=>{px(g,0,0,'#b86e1e',16,16);px(g,3+v*3,0,'#ffcf6a',2,16);px(g,0,5+v*2,'#e89a3a',16,2);px(g,10-v,8,'#fff0b0',2,2)},sx,sy);
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.12+.08*Math.sin(world.anim/25+x);ctx.fillStyle='#ffb84a';ctx.fillRect(sx,sy,TS,TS);ctx.restore()};
+function mushroom(g){px(g,7,8,'#e8e2d0',2,7);px(g,3,4,'#2fb8a8',10,4);px(g,4,3,'#5ff0d8',8,1);px(g,5,5,'#c8fff4',2,1);px(g,10,6,'#c8fff4',1,1);px(g,2,14,'#3e2712',12,2)}
+PSPR['µ']=['glowshroom',mushroom,16,16];
+['Ø','æ','œ','ð','µ'].forEach(c=>SOLID.add(c));OBJCHARS.add('µ');
+// --- Karte aus TMAPS bauen ---
+function solCustom(id,name,o){const rows=TMAPS[id];const m=newMap(id,rows[0].length,rows.length,{name,ground:o.ground,music:o.music||'cave',bg:o.bg||'cave',
+   enc:{rate:o.rate||.1,list:o.enc.filter(e=>SP[e[0]]),floor:o.floor,floorRate:o.floorRate||.06}});
+  rows.forEach((r,y)=>[...r].forEach((c,x)=>m.cells[y][x]=c));m.region=2;SOL_IDS.push(id);if(o.wall)m.wall=o.wall;if(o.tall)m.tall=o.tall;
+  ['dark','fog','jungle','heat'].forEach(k=>{if(o[k])m[k]=1});(o.items||[]).forEach(([x,y,it,n])=>m.item(x,y,it,n||1));return m}
+function stairs(a,ax,ay,b,bx,by){MAPS[a].deco('stairs',ax,ay);MAPS[a].warp(ax,ay,1,1,b,bx,by,'down')}
+const SOL_NEED={salzbruck:1,mangrovia:2,vitrea:3,helion:4,aurum:5,specula:6,moderbad:7,zenit:8};
+function openSide(t,side){const x0=side==='east'?t.w-2:0;const road=t.cells[12][Math.floor(t.w/2)]||t.ground;
+  for(let y=11;y<=13;y++){for(let x=x0;x<x0+2;x++)t.cells[y][x]=y===11?t.ground:road;(side==='east'?[t.w-3,t.w-4]:[2,3]).forEach(x=>{if(SOLID.has(t.cells[y][x]))t.cells[y][x]=t.ground})}}
+function needCond(w,town){const n=SOL_NEED[town];if(n){w.cond=()=>badges2().length>=n;w.msg='Ein Wächter hält dich auf: „Erst das Siegel dieser Stadt, dann geht es weiter.“'}}
+// Stadt (Ostrand, Zeilen 11-13) -> Karte (linker Rand ab Zeile my)
+function sideOut(town,id,my){const A=MAPS[town],m=MAPS[id];openSide(A,'east');
+  A.warp(A.w-1,11,1,3,id,1,0,'right');const w=A.warps[A.warps.length-1];w.keepY=my-11;needCond(w,town);
+  m.warp(0,my,1,3,town,A.w-2,0,'left');m.warps[m.warps.length-1].keepY=11-my}
+// Karte (rechter Rand ab Zeile my) -> Stadt (Westrand, Zeilen 11-13)
+function sideIn(id,my,town){const B=MAPS[town],m=MAPS[id];openSide(B,'west');
+  m.warp(m.w-1,my,1,3,town,1,0,'right');m.warps[m.warps.length-1].keepY=11-my;
+  B.warp(0,11,1,3,id,m.w-2,0,'left');B.warps[B.warps.length-1].keepY=my-11}
+
+// ===== 1) Wurzelwald + Urbaum: Salzbrück -> Mangrovia =====
+(()=>{const m=solCustom('wurzelwald','Wurzelwald',{ground:'.',music:'route',bg:'forest',jungle:1,rate:.13,
+   enc:[['Mangrovenkrabbe',22,11,14],['Zirpling',20,11,14],['Lerchling',14,11,13],['Dattelmaus',12,10,12],['Flatterling',14,11,14],['Glasfalter',6,12,14]],
+   items:[[36,9,'Supertrank',2],[21,22,'Mega-Sphäre',2],[5,23,'Resonanz-Sphäre',3]]});
+ border(m,')',[[0,11,2,3]]);
+ [[11,4],[3,9],[9,16],[1,18],[20,4],[30,5],[36,3],[27,22],[35,19],[18,13]].forEach(([x,y])=>{if(m.cells[y][x]==='.'&&m.cells[y][x+1]==='.')m.tree(x,y,')')});
+ m.bld('treehouseA',28,2,['wwBaum1',4,5]).bld('treehouseB',19,15,['wwBaum2',4,5]).bld('trunk',29,14);
+ m.tree(28,13,')');m.tree(31,13,')');
+ m.warps.push({x:30,y:17,door:1,to:'urbaum1',tx:4,ty:13,dir:'up'});
+ const hA=solHouse('wwBaum1','Baumhaus der Brückenbauer',['wurzelwald',29,8],{id:'ww_h1',ch:'worker',text:'Zur Insel drüben gibt es keine Brücke mehr – die hat der letzte Sturm geholt. Nimm die Leiter hier runter in die Wurzelhöhle, die kommt im anderen Baumhaus wieder raus.'});
+ const hB=solHouse('wwBaum2','Baumhaus der Einsiedlerin',['wurzelwald',20,21],{id:'ww_h2',ch:'hexe',text:'Der Urbaum ist innen hohl. Ganz unten sprudelt eine Quelle. Man steigt auf einer Seite hinab und auf der anderen wieder hinauf.'});
+ // Wurzelhöhle verbindet die beiden Baumhäuser
+ const cave=solCustom('wurzelhoehle','Wurzelhöhle',{ground:'k',floor:'k',rate:.1,enc:[['Mangrovenkrabbe',18,12,14],['Flatterling',22,11,14],['Zirpling',16,11,13],['Kieselbub',12,11,13],['Maulwurz',10,12,14]],items:[[11,7,'Supertrank',2]]});
+ stairs('wwBaum1',7,2,'wurzelhoehle',2,2);stairs('wurzelhoehle',2,1,'wwBaum1',7,3);
+ stairs('wurzelhoehle',27,1,'wwBaum2',7,3);stairs('wwBaum2',7,2,'wurzelhoehle',27,2);
+ m.npc({id:'tr_ww4',ch:'kid',x:23,y:15,dir:'left',sight:3,trainer:{name:'Baumkind Juno',team:[['Lerchling',13],['Zirpling',14]],money:520,intro:['Du kommst aus der Wurzelhöhle? Mutig! Jetzt kämpf mit mir!'],next:['Zirpling, zirp!'],post:'Über die Hängebrücke geht es zum Urbaum.'}});
+ m.npc({id:'ww_guide',ch:'monk',x:33,y:17,dir:'left',text:'Das ist der Urbaum. Mangrovia liegt auf der anderen Seite – der einzige Weg führt mitten durch ihn hindurch.'});
+ m.npc({id:'tr_ww1',ch:'bugkid',x:21,y:9,dir:'down',sight:3,trainer:{name:'Käfersammlerin Lia',team:[['Zirpling',13],['Glasfalter',14]],money:560,intro:['Psst! Hier oben in den Baumkronen wohnen die schönsten Käfer!'],next:['Glasfalter, schimmere!'],post:'Meine Käfer und ich klettern zurück ins Baumhaus.'}});
+ m.npc({id:'tr_ww2',ch:'hiker',x:11,y:14,dir:'right',sight:3,trainer:{name:'Wanderer Oskar',team:[['Dattelratz',14],['Salzkrebs',13]],money:560,intro:['Über eine Hängebrücke gehe ich nur nach einem Kampf!'],next:['Salzkrebs, Panzer hoch!'],post:'Schau nicht nach unten, wenn du über die Brücke gehst.'}});
+ m.npc({id:'tr_ww3',ch:'npcF',x:36,y:20,dir:'left',sight:3,trainer:{name:'Botanikerin Mara',team:[['Mangrovenkrabbe',14],['Sonnkeim',13],['Zirpling',14]],money:600,intro:['Der Urbaum ist über tausend Jahre alt. Und meine Animon passen auf ihn auf!'],next:['Mangrovenkrabbe, verteidige!'],post:'Geh behutsam durch den Urbaum.'}});
+ m.sign(4,9,'Wurzelwald\nOsten: Urbaum, dahinter Mangrovia');
+ const lv1=solCustom('urbaum1','Urbaum – Kronenebene',{ground:'Æ',floor:'Æ',enc:[['Zirpling',22,12,15],['Flatterling',20,12,15],['Glasfalter',14,13,15],['Mangrovenkrabbe',14,12,14]],items:[[7,10,'Hypertrank',1]]});
+ const lv2=solCustom('urbaum2','Urbaum – Astgänge',{ground:'Æ',floor:'Æ',enc:[['Zirpling',20,12,15],['Flatterling',22,12,15],['Glasfalter',16,13,15],['Mottlicht',6,14,15]],items:[[5,1,'Mega-Sphäre',2],[18,6,'Sonderbonbon',1]]});
+ const lv3=solCustom('urbaum3','Urbaum – Wurzelgrund',{ground:'Æ',floor:'Æ',enc:[['Mangrovenkrabbe',22,13,15],['Feenqualle',14,13,15],['Flatterling',18,13,15],['Zirpling',14,13,15]],items:[[14,12,'Top-Trank',1]]});
+ lv1.warp(4,14,2,1,'wurzelwald',30,18,'down');
+ stairs('urbaum1',2,1,'urbaum2',2,2);stairs('urbaum2',2,1,'urbaum1',2,2);
+ stairs('urbaum2',9,14,'urbaum3',3,2);stairs('urbaum3',3,1,'urbaum2',9,13);
+ stairs('urbaum3',28,1,'urbaum2',27,13);stairs('urbaum2',27,14,'urbaum3',28,2);
+ stairs('urbaum2',26,1,'urbaum1',25,2);stairs('urbaum1',25,1,'urbaum2',26,2);
+ lv1.warp(23,14,2,1,'mangrovia',1,12,'right');
+ const B=MAPS.mangrovia;openSide(B,'west');B.warp(0,11,1,3,'urbaum1',23,13,'up');
+ sideOut('salzbruck','wurzelwald',11);
+ lv1.npc({id:'ub_echo',ch:'monk',x:21,y:4,dir:'down',text:'Hörst du das Knarren? Der Urbaum atmet. Unten im Wurzelgrund liegt seine Quelle.'});
+})();
+// ===== 2) Glasgrotte: Mangrovia -> Glasstadt Vitrea (Ringsee mit Glassteg) =====
+solCustom('glasgrotte','Glasgrotte',{ground:'k',floor:'k.ö',heat:1,rate:.08,enc:[['Glasfalter',22,16,19],['Glaskolibri',16,17,20],['Feenqualle',14,16,19],['Zikadra',14,17,19],['Kristallit',10,16,19]],items:[[30,14,'Hypertrank',1],[6,4,'Mega-Sphäre',2]]});
+MAPS.glasgrotte.surfEnc={list:[['Feenqualle',50,16,19],['Lichtqualle',10,18,20],['Perlrobbi',40,16,19]]};
+sideOut('mangrovia','glasgrotte',8);sideIn('glasgrotte',8,'vitrea');
+// ===== 3) Tempelkatakomben: Oase Mirad -> Helion (dunkle Gruftgänge mit Seitenkammern) =====
+solCustom('tempelkatakomben','Tempelkatakomben',{ground:'ü',floor:'ü',dark:1,rate:.08,enc:[['Sanduhrling',22,22,25],['Tempelkatze',20,22,25],['Mumiak',16,22,25],['Uhrwerkling',12,23,25],['Mottlicht',10,22,25]],items:[[8,2,'Ultra-Sphäre',2],[33,12,'Hypertrank',2],[14,12,'Sonderbonbon',1]]});
+MAPS.tempelkatakomben.npc({id:'tk_monk',ch:'monk',x:23,y:7,dir:'left',text:'Hier ruhen die Priester, die die Zeit in Helion anhalten wollten. Sie haben es geschafft – und sind nie wieder aufgewacht.'});
+MAPS.tempelkatakomben.npc({id:'tr_tk1',ch:'scientist',x:16,y:4,dir:'down',sight:3,trainer:{name:'Grabforscher Ramin',team:[['Sanduhrling',24],['Mumiak',25]],money:1000,intro:['Leise! Du weckst die Mumien!'],next:['Mumiak, steh auf!'],post:'Diese Kammern sind 3000 Jahre alt. Fass nichts an.'}});
+sideOut('mirad','tempelkatakomben',6);sideIn('tempelkatakomben',6,'helion');
+// ===== 4) Erzgang: Helion -> Aurum (Schmiedestollen zwischen zwei Lavaflüssen) =====
+solCustom('erzgang','Erzgang',{ground:'k',floor:'kü;',heat:1,rate:.09,enc:[['Erzkäfer',24,26,29],['Lavaschnecke',18,26,29],['Kieselbub',16,26,28],['Uhrwerkling',14,26,29],['Maulwurz',10,26,29]],items:[[17,9,'Hypertrank',2],[37,12,'Sonderbonbon',1]]});
+MAPS.erzgang.npc({id:'tr_eg1',ch:'miner',x:16,y:12,dir:'up',sight:3,trainer:{name:'Bergmann Erwin',team:[['Erzkäfer',28],['Lavaschnecke',28]],money:1100,intro:['Hier unten schmilzt sogar Stahl. Aber nicht mein Mut!'],next:['Lavaschnecke, Glut!'],post:'Hephin bekommt sein Erz von uns. Sag ihr einen Gruß.'}});
+sideOut('helion','erzgang',7);sideIn('erzgang',8,'aurum');
+// ===== 5) Spiegelgrotte: Specula -> Rabenruh (spiegelsymmetrisch, nur Kristalle leuchten) =====
+solCustom('spiegelgrotte','Spiegelgrotte',{ground:'Ü',floor:'Ü.',dark:1,rate:.09,enc:[['Spiegelfuchs',22,38,41],['Mottlicht',22,38,41],['Nachtflügel',16,38,41],['Sphinxa',4,40,41]],items:[[10,6,'Top-Trank',1],[10,14,'Ultra-Sphäre',2]]});
+MAPS.spiegelgrotte.npc({id:'sg_twin',ch:'npcF',x:24,y:15,dir:'up',text:'Oben siehst du dasselbe wie unten. Nur das Item fehlt im Spiegelbild … oder ist es umgekehrt?'});
+sideOut('specula','spiegelgrotte',9);sideIn('spiegelgrotte',9,'rabenruh');
+// ===== 6) Nebelkamin: Moderbad -> Zenit (Serpentinen-Aufstieg durch Dampf und Nebel) =====
+solCustom('nebelkamin','Nebelkamin',{ground:'k',floor:'ky.',fog:1,rate:.09,enc:[['Moderschleim',16,44,47],['Giftrochen',10,44,46],['Bröckor',20,45,48],['Zenitfalke',8,46,48],['Sturmmöwe',18,44,47]],items:[[12,18,'Top-Beleber',1],[19,10,'Hypertrank',2]]});
+MAPS.nebelkamin.npc({id:'tr_nk1',ch:'hiker',x:9,y:21,dir:'right',sight:3,trainer:{name:'Bergführerin Hanne',team:[['Bröckor',46],['Sturmmöwe',46],['Zenitfalke',47]],money:1800,intro:['Im Nebel verliert man leicht den Weg. Ich zeige ihn dir – nach dem Kampf!'],next:['Zenitfalke, über den Nebel!'],post:'Immer bergauf, an den Geysiren vorbei. Dann kommst du nach Zenit.'}});
+{const m=MAPS.nebelkamin;m.warp(0,29,1,3,'moderbad',MAPS.moderbad.w-2,0,'left');m.warps[m.warps.length-1].keepY=11-29;
+ const A=MAPS.moderbad;openSide(A,'east');A.warp(A.w-1,11,1,3,'nebelkamin',1,0,'right');const w=A.warps[A.warps.length-1];w.keepY=29-11;needCond(w,'moderbad');
+ sideIn('nebelkamin',3,'zenit')}
 
 // ---------- Story-Skripte ----------
 Object.assign(SCRIPTS,{
