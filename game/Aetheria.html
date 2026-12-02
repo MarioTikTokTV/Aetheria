@@ -2243,7 +2243,7 @@ async function startBattle(o){
   B={o,foes,fi:0,me:null,foe:null,msg:null,anims:[],menu:null,bg:o.bg||world.map.bg||'meadow',turn:0,participants:new Set(),
      trainerName:o.trainer?o.trainer.name:null,showFoe:false,meHidden:true,ball:null,throwFx:null,tr:o.trainer?{ch:o.trainer.ch,x:420}:null,pl:{x:-420}};
   const L={draw:drawBattle,update:updateBattle,battle:1};pushLayer(L);world.fade=0;world.fadeTo=0;
-  B.foe=side(foes[0]);G.dex[foes[0].sp]=G.dex[foes[0].sp]||1;
+  B.foe=side(foes[0]);G.dex[foes[0].sp]=G.dex[foes[0].sp]||1;B.wx=battleWeather(o);
   if(o.trainer){
     await Promise.all([tween(B.tr,'x',0,520),tween(B.pl,'x',0,520)]);
     const lines=o.trainer.intro||[o.trainer.pre||'Lass uns kämpfen!'];
@@ -2254,6 +2254,7 @@ async function startBattle(o){
   }else{
     B.showFoe=true;await Promise.all([banim('enter','foe',520),tween(B.pl,'x',0,520)]);
     await bmsg(o.rage||foes[0].rage?'Ein rasendes '+B.foe.m.sp+' greift an! Seine Augen glühen rot …':'Ein wildes '+B.foe.m.sp+' erscheint!')}
+  if(B.wx)await bmsg(WX[B.wx].start,1300);
   if(!o.safari)await mySendOut(G.team.findIndex(m=>m.hp>0));
   let result=null;
   while(!result){result=await battleTurn()}
@@ -2295,6 +2296,7 @@ function drawBattle(){const b=B;if(!b)return;const im=IMG['bg_'+b.bg];if(im)ctx.
       for(let k=0;k<3;k++){ctx.beginPath();ctx.arc(c[0],c[1],Math.max(1,30+p*200-k*28),0,Math.PI*2);ctx.stroke()}ctx.fillStyle=`rgba(120,0,10,${.35*(1-p)})`;ctx.fillRect(0,0,W,H);ctx.restore()}
     if(a.kind==='resfx'){const p=(now-a.start)/a.ms;const c=a.who==='foe'?[708,150]:[252,290];ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=`rgba(122,242,230,${1-p})`;ctx.lineWidth=10*(1-p)+2;
       for(let k=0;k<3;k++){ctx.beginPath();ctx.arc(c[0],c[1],Math.max(1,40+p*220-k*30),0,Math.PI*2);ctx.stroke()}ctx.fillStyle=`rgba(233,255,251,${.5*(1-p)})`;ctx.fillRect(0,0,W,H);ctx.restore()}}
+  drawBattleWx();
   if(b.foe&&b.showFoe){hpBox(b.foe,24,18,false);if(b.foe.m.rage)txt('RASEND',410,90,18,'#ff6a55','right')}
   if(b.o.trainer)teamBalls(b.foes,b.o.duel?-1:b.fi,24,(b.foe&&b.showFoe)?(b.o.trainer.res?140:132):24,false);
   if(b.o.trainer&&(!b.me||b.meHidden))teamBalls(G.team,-1,W-30,300,true);
@@ -2440,7 +2442,7 @@ async function useMove(s,t,n,who){const d=MV[n];const m=s.m;const tw=who==='me'?
   if(m.status==='par'&&Math.random()<.25){await bmsg(monName(m)+' ist paralysiert und kann sich nicht bewegen!',900);return}
   if(s.flinch){await bmsg(monName(m)+' schreckt zurück!',700);return}
   await bmsg((B.o.duel?monName(m)+' von '+(who==='me'?G.name:B.o.trainer.name):who==='foe'?(B.o.trainer?'Gegner ':'Wildes ')+m.sp:monName(m))+' setzt '+n+' ein!',650);
-  const hit=d.acc*ACC_MUL[6+s.st[0]];if(hit<100&&Math.random()*100>=hit){await bmsg('Daneben!',700);return}
+  const hit=d.acc*ACC_MUL[6+s.st[0]]*(B.wx==='fog'&&d.acc<=100?.85:1);if(hit<100&&Math.random()*100>=hit){await bmsg('Daneben!',700);return}
   const isMain=s.resT>0&&mainMove(m)===n;
   const toks=parseEff(d.eff);
   if(d.cat!=='X'){
@@ -2449,7 +2451,7 @@ async function useMove(s,t,n,who){const d=MV[n];const m=s.m;const tw=who==='me'?
     if(eff===0){await bmsg('Das hat keine Wirkung auf '+monName(t.m)+'…',900);return}
     const A=d.cat==='P'?stat(s,1):stat(s,3),D=d.cat==='P'?stat(t,2):stat(t,4);
     const crit=Math.random()<.0625;const stab=SP[m.sp].types.includes(d.type)?1.5:1;
-    let dmg=((2*m.lv/5+2)*d.pow*A/D/50+2)*stab*eff*(crit?1.5:1)*(.85+Math.random()*.15);
+    let dmg=((2*m.lv/5+2)*d.pow*A/D/50+2)*stab*eff*wxMul(d.type)*(crit?1.5:1)*(.85+Math.random()*.15);
     if(d.cat==='P'&&m.status==='brn')dmg*=.5;if(t.resT>0)dmg*=.8;
     dmg=Math.max(1,Math.floor(dmg));const before=t.m.hp;t.m.hp=Math.max(0,t.m.hp-dmg);const dealt=before-t.m.hp;
     Audio_.sfx(crit||eff>1?'crit':'hit');if(opt('anim',true))B.anims.push({kind:'hitfx',who:tw,start:performance.now(),ms:380,col:hexRGB(TYPE_COL[d.type])});await banim('hit',tw,380);await tweenHP(t);
@@ -2549,6 +2551,23 @@ function rageRate(m){if(!m)return 0;let h=0;for(const c of m.id)h=(h*31+c.charCo
 function rollRage(){const m=world.map;if(!G.flags.rage1||!m||m.safari)return 0;return Math.random()<rageRate(m)?1:0}
 function enrage(m){if(m.rage)return m;m.preRage=m.stats.slice();m.stats=m.stats.map(v=>Math.round(v*1.2));m.hp=m.stats[0];m.rage=1;return m}
 function calmMon(m){if(!m.rage)return;if(m.preRage){const f=m.hp/Math.max(1,m.stats[0]);m.stats=m.preRage;m.hp=Math.max(1,Math.round(m.stats[0]*f))}delete m.preRage;delete m.rage;m.raged=1}
+// ---- Kampfwetter: Gebiete mit festen Wettereffekten ----
+const WX={storm:{n:'Gewitter',ic:'⚡',start:'Ein Gewitter tobt! Wasser-Attacken werden verstärkt, Feuer-Attacken geschwächt, Elektro-Attacken sind aufgeladen.'},
+  rain:{n:'Regen',ic:'☂',start:'Es regnet in Strömen! Wasser-Attacken werden verstärkt, Feuer-Attacken geschwächt.'},
+  heat:{n:'Gluthitze',ic:'☀',start:'Die Hitze flimmert! Feuer-Attacken werden verstärkt, Wasser-Attacken geschwächt.'},
+  fog:{n:'Nebel',ic:'≋',start:'Dichter Nebel liegt über dem Kampffeld! Attacken treffen schlechter, Geist-Attacken werden verstärkt.'}};
+function battleWeather(o){const m=world.map;if(!m||(o&&o.duel))return null;if(m.thunder)return 'storm';if(m.rain)return 'rain';if(m.heat)return 'heat';if(m.fog)return 'fog';return null}
+function wxMul(type){const w=B&&B.wx;if(!w)return 1;if(w==='rain'||w==='storm'){if(type==='Wasser')return 1.5;if(type==='Feuer')return .5;if(w==='storm'&&type==='Elektro')return 1.3}
+  if(w==='heat'){if(type==='Feuer')return 1.5;if(type==='Wasser')return .5}if(w==='fog'&&type==='Geist')return 1.2;return 1}
+function drawBattleWx(){const w=B&&B.wx;if(!w)return;const t=performance.now();ctx.save();
+  if(w==='rain'||w==='storm'){ctx.fillStyle='rgba(20,34,52,.20)';ctx.fillRect(0,0,W,H);ctx.strokeStyle='rgba(190,215,240,.45)';ctx.lineWidth=2;ctx.beginPath();
+    for(let k=0;k<90;k++){const x=((k*97+t*.55)%(W+120))-60,y=((k*53+t*1.25)%(H+80))-40;ctx.moveTo(x,y);ctx.lineTo(x-7,y+22)}ctx.stroke();
+    if(w==='storm'){if(!B.wxF||t>B.wxF+2600+((B.wxF*7)%3400)){if(Math.random()<.012)B.wxF=t}if(B.wxF&&t-B.wxF<160){ctx.fillStyle=`rgba(230,240,255,${.45*(1-(t-B.wxF)/160)})`;ctx.fillRect(0,0,W,H)}}}
+  else if(w==='heat'){ctx.fillStyle='rgba(255,150,50,.10)';ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='lighter';
+    for(let k=0;k<26;k++){const x=(k*131+Math.sin(t/900+k)*30)%W,y=H-((k*71+t*.06)%H);ctx.fillStyle=`rgba(255,${120+(k%5)*20},60,${.35+.25*Math.sin(t/300+k)})`;ctx.fillRect(x,y,4,4)}
+    ctx.globalCompositeOperation='source-over';for(let y=0;y<H;y+=18){ctx.fillStyle=`rgba(255,200,140,${.025+.02*Math.sin(t/260+y/30)})`;ctx.fillRect(Math.sin(t/400+y/40)*6,y,W,9)}}
+  else if(w==='fog'){for(let k=0;k<5;k++){const y=60+k*90,x=((t*.02*(k%2?1:-1))+k*300)%(W*2)-W;const g=ctx.createLinearGradient(0,y-60,0,y+60);g.addColorStop(0,'rgba(190,205,200,0)');g.addColorStop(.5,'rgba(190,205,200,.30)');g.addColorStop(1,'rgba(190,205,200,0)');ctx.fillStyle=g;ctx.fillRect(x,y-60,W*2,120)}}
+  ctx.restore();const lb=WX[w].ic+' '+WX[w].n;ctx.font='700 18px '+FONT;const lw=ctx.measureText(lb).width+28;panel(W-lw-14,12,lw,36,.85);txt(lb,W-28,37,18,'#e6c46a','right')}
 function battleTheme(o){if(o&&o.duel)return o.music||'trainer';const f=B&&B.foe?B.foe.m:(o&&o.foes&&o.foes[0]);if((o&&o.rage)||(f&&f.rage))return 'rage';return o&&o.trainer?(o.music||'trainer'):'battle'}
 async function trainerBattle(n,extra={}){const tr=n.trainer;
   const pre=PRE_TALK[n.id];if(pre&&!extra.noPre){await say(pre,tr.name)}
