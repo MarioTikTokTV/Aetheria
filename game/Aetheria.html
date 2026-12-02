@@ -1706,7 +1706,7 @@ function drawReflections(m,cx,cy){if(m.indoor||m.under)return;
     for(let j=0;j<=2&&!any;j++)for(let i=-1;i<=1;i++)if(isReflect(cell(m,tx+i,ty+j)))any=true;if(!any)continue;
     ctx.save();ctx.beginPath();for(let j=0;j<=2;j++)for(let i=-1;i<=1;i++){if(isReflect(cell(m,tx+i,ty+j)))ctx.rect((tx+i)*TS-cx,(ty+j)*TS-cy,TS,TS)}ctx.clip();
     const footY=o.y+TS-cy+2;ctx.globalAlpha=.42;ctx.translate(0,footY*2+4);ctx.scale(1,-1);
-    const wob=Math.sin(world.anim/9)*1.5;charSprite(o.ch,o.dir==='up'?'down':o.dir==='down'?'up':o.dir,0,o.x-cx+wob,footY-24*SC+2);
+    const wob=Math.sin(world.anim/9)*1.5;charSprite(o.ch,o.dir,0,o.x-cx+wob,footY-24*SC+2);
     ctx.restore()}}
 // Wetter- und Biom-Overlays
 const RAIN=[];
@@ -3351,7 +3351,7 @@ function fishEnc(m){const kind=m.sea?'sea':m.bog?'bog':'fresh';const b=G.badges.
 function fishGame(tx,ty){return new Promise(res=>{let t=0;const wait=50+rnd(130);const nothing=Math.random()<.18;const win=40;
   const L={draw(){const [cx,cy]=camera();const px=G.x*TS-cx+TS/2,py=G.y*TS-cy+4;const bite=!nothing&&t>wait&&t<=wait+win;
       const bx=tx*TS-cx+TS/2,by=ty*TS-cy+TS/2+(bite?Math.sin(t/2)*6:Math.sin(t/14)*2);
-      if(G.dir!=='up'){ctx.strokeStyle='rgba(240,240,240,.85)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+(G.dir==='left'?-18:G.dir==='right'?18:0),py-10);ctx.quadraticCurveTo((px+bx)/2,Math.min(py,by)-40,bx,by);ctx.stroke();}
+      if(G.dir!=='up'){ctx.strokeStyle='rgba(240,240,240,.85)';ctx.lineWidth=2;ctx.beginPath();if(G.dir==='down'){const hx=px+10,hy=py+26;ctx.moveTo(hx,hy);ctx.quadraticCurveTo(hx+14,(hy+by)/2,bx,by)}else{ctx.moveTo(px+(G.dir==='left'?-18:18),py-10);ctx.quadraticCurveTo((px+bx)/2,Math.min(py,by)-40,bx,by)}ctx.stroke();}
       ctx.fillStyle='#e8503a';ctx.beginPath();ctx.arc(bx,by,7,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx,by-4,4,Math.PI,0);ctx.fill();
       if(G.dir==='up'&&!G.surf)charSprite(G.look||'player','up',0,world.px-cx,world.py+TS-24*SC-cy+2);
       if(bite){ctx.strokeStyle='rgba(255,255,255,.6)';ctx.beginPath();ctx.arc(bx,by+4,10+(t%10)*2,0,7);ctx.stroke();bang(px,py-40)}
