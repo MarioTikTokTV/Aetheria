@@ -1576,6 +1576,10 @@ const GSUF={';':'A',':':'S','$':'M','z':'C','y':'B','s':'W','h':'T'};const WINDD
 function hsh(x,y){return ((x*73856093)^(y*19349663))>>>0}
 
 function autoMask(m,x,y,set){let k=0;const same=(i,j)=>!m.in(i,j)||set.includes(cell(m,i,j));if(same(x,y-1))k|=1;if(same(x+1,y))k|=2;if(same(x,y+1))k|=4;if(same(x-1,y))k|=8;return k}
+// Objekte (Steine, Eisblöcke …) auf Treibsand oder Eis: darunter den umgebenden Untergrund zeigen statt des Kartenbodens
+function objGround(m,x,y,c){if(c==='7'||c==='8'||c==='9'||c==='5'||c==='&')return c;const n={};const plant=!!(TREEK[c]||'(ĵƥǫǒxbuaE'.includes(c));
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const k=cell(m,x+dx,y+dy);if(!k||OBJCHARS.has(k)||'OWwvHXM=#"eF123<>[]B&lI~4^'.includes(k))continue;if(plant&&!(':;kszyhid.ǰ'.includes(k)||k===m.ground))continue;n[k]=(n[k]||0)+(dx&&dy?1:2)}
+  let best=null,bv=0;for(const k in n){const v=n[k]+(k===m.ground?.5:0);if(v>bv){bv=v;best=k}}return best&&bv>=3?best:c}
 function groundTile(m,x,y,c){const t=TIDX;
   switch(c){
     case '=':return t['path'+(GSUF[m.ground]||'')+autoMask(m,x,y,'=')];
@@ -1846,8 +1850,8 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
   const draws=[];
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=m.cells[y][x];const sx=x*TS-cx,sy=y*TS-cy;
     if(c==='W'||c==='w'||c==='v'){spr('wall_'+m.style+'_'+(c==='W'?'top':c==='w'?'bottom':'window'),sx,sy);continue}
-    tile(groundTile(m,x,y,c),sx,sy);
-    {const pg=PGROUND[OBJCHARS.has(c)||c==='X'||c==='~'&&false?m.ground:c];if(pg)pg(m,x,y,sx,sy,c)}
+    tile(groundTile(m,x,y,OBJCHARS.has(c)?objGround(m,x,y,c):c),sx,sy);
+    {const og=OBJCHARS.has(c)?objGround(m,x,y,c):c;const pg=PGROUND[OBJCHARS.has(og)||og==='X'?m.ground:og];if(pg)pg(m,x,y,sx,sy,OBJCHARS.has(og)?c:og)}
     if(isMt(c))mtTile(m,x,y,sx,sy);else if(c==='5')caveMouth(m,x,y,sx,sy);else if(m.hasMt)mtShadow(m,x,y,sx,sy);
     if(c==='4')deepOverlay(x,y,sx,sy);else if(c==='&')puddle(x,y,sx,sy,m.rain);
     if(c==='H')spr('hedge',sx,sy);
@@ -1899,7 +1903,7 @@ function drawPlate(x,y,on){const p=6;ctx.save();if(on){ctx.shadowColor='rgba(90,
 function bang(x,y){ctx.fillStyle='#fff';rr(x-14,y-20,28,30,8);ctx.fill();ctx.strokeStyle='#1d2430';ctx.lineWidth=3;ctx.stroke();txt('!',x,y+4,24,'#e8503a','center',true,false)}
 
 // ---------- Bewegung
-function tryMove(dir){const [dx,dy]=DIRV[dir];const nx=G.x+dx,ny=G.y+dy;G.dir=dir;const m=world.map;
+function tryMove(dir){if(world.moving)return;const [dx,dy]=DIRV[dir];const nx=G.x+dx,ny=G.y+dy;G.dir=dir;const m=world.map;
   const door=m.warps.find(w=>w.door&&w.x===nx&&w.y===ny);
   if(door){if(door.cond&&!door.cond()){runScriptFn(()=>say(door.msg||'Die Tür ist verschlossen.'));return}Audio_.sfx('door');doWarp(door);return}
   if(cell(m,nx,ny)==='l'&&dir==='down'&&!blocked(nx,ny+1,'player')){world.moving={fx:G.x,fy:G.y,tx:nx,ty:ny+1,t:0,hop:1,spd:.06};G.x=nx;G.y=ny+1;return}
@@ -1942,8 +1946,11 @@ function updateWorld(){world.anim++;
     else if(n.wander&&!world.lock&&!LAYERS.length&&!scriptRunning){n.t--;if(n.t<=0){n.t=90+rnd(160);const d=['up','down','left','right'][rnd(4)];const [dx,dy]=DIRV[d];n.dir=d;
       if(Math.abs(n.x+dx-n.ox)<=2&&Math.abs(n.y+dy-n.oy)<=2&&!blocked(n.x+dx,n.y+dy,'npc')&&!(G.x===n.x+dx&&G.y===n.y+dy))moveNpc(n,d)}}}
   if(world.moving){const mv=world.moving;mv.t+=mv.spd;world.px=(mv.fx+(mv.tx-mv.fx)*Math.min(1,mv.t))*TS;world.py=(mv.fy+(mv.ty-mv.fy)*Math.min(1,mv.t))*TS;
-    if(mv.t>=1){world.lastMv=mv;world.moving=null;world.px=G.x*TS;world.py=G.y*TS;stepDone()}
+    if(mv.t>=1){world.lastMv=mv;world.moving=null;world.px=G.x*TS;world.py=G.y*TS;stepDone();
+      // Eis, Treibsand, Wind: solange weiter gerutscht/gezogen wird, keine Eingaben annehmen
+      if(world.moving)return;if(mv.slide){clearPressed();world.turnT=0;world.forcedPause=performance.now()+120;return}}
     else return}
+  if(world.forcedPause&&performance.now()<world.forcedPause)return;
   if(world.lock||LAYERS.length||scriptRunning||world.fade>0)return;
   if(take('menu')){openMainMenu();return}
   if(take('a')){interact();return}
