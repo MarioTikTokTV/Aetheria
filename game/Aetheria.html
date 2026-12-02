@@ -320,7 +320,7 @@ function pollPad(){const gps=navigator.getGamepads?navigator.getGamepads():[];co
   const st={a:b(0),b:b(1)||b(2),menu:b(9)||b(3),run:b(2)||b(5),up:b(12)||ax[1]<-.5,down:b(13)||ax[1]>.5,left:b(14)||ax[0]<-.5,right:b(15)||ax[0]>.5};
   for(const k in st){if(st[k]&&!padPrev[k])pressed[k]=true;if(st[k])held[k]=true;else if(padPrev[k])held[k]=false}
   padPrev=st;}
-// Eingabesperre: Nach jeder neuen Textbox/Auswahl zählen A und B erst nach 0,5 s (kein versehentliches Wegdrücken)
+// Eingabesperre für folgenschwere Momente (Entwicklung, Attacke lernen/vergessen): A und B zählen erst nach 0,5 s
 let inputGuard=0;const GUARD_MS=500;function guardInput(){inputGuard=performance.now()+GUARD_MS}function guarded(){return performance.now()<inputGuard}
 function take(k){if(pressed[k]){pressed[k]=false;if((k==='a'||k==='b')&&guarded())return false;return true}return false}
 function clearPressed(){for(const k in pressed)pressed[k]=false}
@@ -1929,7 +1929,7 @@ let scriptRunning=0;
 function runScriptFn(fn){scriptRunning++;clearPressed();Promise.resolve().then(fn).catch(e=>console.error(e)).finally(()=>{scriptRunning--;clearPressed()})}
 function runScript(name,npc){const f=SCRIPTS[name];if(f)runScriptFn(()=>f(npc));}
 function wait(ms){return new Promise(r=>setTimeout(r,ms))}
-function pushLayer(l){LAYERS.push(l);clearPressed();guardInput();return l}
+function pushLayer(l){LAYERS.push(l);clearPressed();return l}
 function popLayer(l){const i=LAYERS.indexOf(l);if(i>=0)LAYERS.splice(i,1);clearPressed()}
 
 // ---- Optionen-Helfer
@@ -2190,7 +2190,7 @@ function side(m){return {m,st:[0,0,0,0,0,0],res:0,resT:0,flinch:false,shown:m.hp
 function stat(s,k){const m=s.m;let v=m.stats[k]*STAGE_MUL[6+s.st[k]];if(s.resT>0)v*=(s===B.me&&G.flags.sync)?1.35:1.25;if(k===5&&m.status==='par')v*=.5;return v}
 function mainMove(m){let best=null,bv=-1;const ty=SP[m.sp].types;m.moves.forEach(x=>{const d=MV[x.n];const v=d.pow*(ty.includes(d.type)?1.5:1);if(d.cat!=='X'&&x.n!=='Verzweifler'&&v>bv){bv=v;best=x.n}});return best}
 
-function bmsg(text,auto,speaker){if(B&&B.o.duel&&!B.o.guest)Net.send({t:'ev',e:'msg',text,auto,snap:duelSnap()});return new Promise(res=>{if(!auto)guardInput();B.msg={text,ch:0,res,speaker,auto:auto?performance.now()+auto*autoMul():0}})}
+function bmsg(text,auto,speaker){if(B&&B.o.duel&&!B.o.guest)Net.send({t:'ev',e:'msg',text,auto,snap:duelSnap()});return new Promise(res=>{B.msg={text,ch:0,res,speaker,auto:auto?performance.now()+auto*autoMul():0}})}
 function banim(kind,who,ms=420){if(B&&B.o.duel&&!B.o.guest&&kind!=='hidden')Net.send({t:'ev',e:'anim',kind,who,ms,snap:duelSnap()});if(!opt('anim',true)&&(kind==='lunge'||kind==='hit'||kind==='resfx'))ms=Math.min(ms,80);return new Promise(res=>{B.anims.push({kind,who,t:0,ms,start:performance.now(),res})})}
 async function tweenHP(s){if(B&&B.o.duel&&!B.o.guest)Net.send({t:'ev',e:'hp',snap:duelSnap()});const target=s.m.hp;while(Math.abs(s.shown-target)>.5){s.shown+=(target-s.shown)*.18+(target>s.shown?.3:-.3);if((target-s.shown)*(target>s.shown?1:-1)<0)s.shown=target;await wait(16)}s.shown=target}
 
@@ -2301,7 +2301,7 @@ function teamBalls(list,fi,x,y,right){const n=Math.max(list.length,right?6:list.
 function effLabel(f){return f===0?['keine Wirkung','#f88']:f>=4?['sehr effektiv ×4','#7f7']:f>1?['sehr effektiv','#7f7']:f<=.25?['kaum effektiv ×¼','#fb8']:f<1?['nicht sehr effektiv','#fb8']:['normal','#cde']}
 
 // ---- Menues im Kampf
-function battleMenu(items,cols,opts={}){return new Promise(res=>{guardInput();B.menu={items,cols,i:opts.start||0,res,kind:opts.kind,cancel:opts.cancel}})}
+function battleMenu(items,cols,opts={}){return new Promise(res=>{if(opts.guard)guardInput();B.menu={items,cols,i:opts.start||0,res,kind:opts.kind,cancel:opts.cancel}})}
 function drawBattleMenu(){const mn=B.menu;if(mn.kind==='moves'){const x=10,y=H-136;panel(x,y-150,W-20,150+126,1);
     const m=B.me.m,mm=B.me.resT>0?mainMove(m):null;
     mn.items.forEach((it,k)=>{const cx=x+30+(k%2)*450,cy=y-120+Math.floor(k/2)*66;
@@ -2475,8 +2475,8 @@ async function tweenXP(s){const target=s.m.xp;const from=s.xpS;const t0=performa
   if(!opt('anim',true)){s.xpS=target;return}
   while(performance.now()-t0<ms){const p=(performance.now()-t0)/ms;s.xpS=from+(target-from)*p;await wait(16)}s.xpS=target}
 async function learnMove(m,n){if(m.moves.some(x=>x.n===n))return;if(m.moves.length<4){m.moves.push({n,pp:MV[n].pp});await bmsg(monName(m)+' hat '+n+' erlernt!',900);return}
-  await bmsg(monName(m)+' möchte '+n+' lernen, kennt aber schon vier Attacken.');
-  const k=await battleMenu(m.moves.map(x=>x.n).concat(['Nicht lernen']),2,{cancel:m.moves.length});
+  guardInput();await bmsg(monName(m)+' möchte '+n+' lernen, kennt aber schon vier Attacken.');
+  const k=await battleMenu(m.moves.map(x=>x.n).concat(['Nicht lernen']),2,{cancel:m.moves.length,guard:1});
   if(k<m.moves.length){const old=m.moves[k].n;m.moves[k]={n,pp:MV[n].pp};await bmsg(monName(m)+' vergisst '+old+' und erlernt '+n+'!',1000)}else await bmsg(monName(m)+' hat '+n+' nicht erlernt.',800)}
 function drawThrow(fx){const p=Math.min(1,(performance.now()-fx.start)/600);const x=150+(708-150)*p,y=330-Math.sin(p*Math.PI)*260+(200-330)*p;
   const sh=fx.shake?Math.sin(performance.now()/60)*8:0;spr(ITEMS[fx.it].icon,(fx.land?708:x)-24+sh,(fx.land?210:y)-24,3)}
@@ -2508,7 +2508,7 @@ function evoScene(m){return new Promise(res=>{const from=SP[m.sp],to=SP[m.pendin
       ctx.save();ctx.globalCompositeOperation='lighter';for(let k=0;k<30;k++){const a=k/30*Math.PI*2+t/40,r=80+((t*3+k*20)%220);ctx.fillStyle='rgba(122,242,230,.5)';ctx.fillRect(W/2+Math.cos(a)*r,H/2-40+Math.sin(a)*r,5,5)}ctx.restore();
       monImg(done?to:(sw&&p>.3?to:from),W/2-170,40,340,false,1);if(!done&&p>.5){ctx.globalAlpha=(p-.5);ctx.fillStyle='#e9fffb';ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
       panel(20,H-110,W-40,90);txt(done?monName(m)+' hat sich zu '+to.name+' entwickelt!':'Was? '+monName(m)+' entwickelt sich!',50,H-55,26)},
-    update(){t++;if(t===260){done=true;evolve(m);Audio_.sfx('caught')}if(done&&(take('a')||take('b'))){popLayer(L);res()}}};Audio_.sfx('res');pushLayer(L)})}
+    update(){t++;if(t===260){done=true;evolve(m);Audio_.sfx('caught');guardInput()}if(done&&(take('a')||take('b'))){popLayer(L);res()}}};Audio_.sfx('res');pushLayer(L);guardInput()})}
 
 // =============== STORY: Skripte, Titel, Intro, Speichern ===============
 const SAVE_KEY='aetheria_save_v1';
@@ -2670,8 +2670,8 @@ function moveInfo(n){const d=MV[n];return n+'\n'+d.type+' · '+catName(d)+(d.pow
 function pickTeamOver(){return new Promise(res=>openTeam('pick',k=>res(k)))}
 // Attacke außerhalb des Kampfes lernen (mit Vergessen-Abfrage)
 async function learnOverworld(m,n,who){if(m.moves.length<4){m.moves.push({n,pp:MV[n].pp});Audio_.sfx('ok');await say(monName(m)+' hat '+n+' erlernt!',who);return true}
-  await say(monName(m)+' kennt schon vier Attacken. Welche soll es für '+n+' vergessen?',who);
-  const k=await chooseList('Welche Attacke vergessen?',m.moves.map(x=>({label:x.n,type:MV[x.n].type,right:'AP '+x.pp+'/'+MV[x.n].pp,info:moveInfo(x.n)})).concat([{label:'Nicht lernen',info:n+' wird nicht erlernt.'}]));
+  guardInput();await say(monName(m)+' kennt schon vier Attacken. Welche soll es für '+n+' vergessen?',who);
+  guardInput();const k=await chooseList('Welche Attacke vergessen?',m.moves.map(x=>({label:x.n,type:MV[x.n].type,right:'AP '+x.pp+'/'+MV[x.n].pp,info:moveInfo(x.n)})).concat([{label:'Nicht lernen',info:n+' wird nicht erlernt.'}]));
   if(k<0||k>=m.moves.length){await say(monName(m)+' hat '+n+' nicht erlernt.',who);return false}
   const old=m.moves[k].n;m.moves[k]={n,pp:MV[n].pp};Audio_.sfx('ok');await say('1, 2 und … Schwupp! '+monName(m)+' hat '+old+' vergessen und '+n+' erlernt!',who);return true}
 // Alle Attacken, die ein Animon bis zu seinem Level gelernt haben könnte (auch aus Vorstufen)
