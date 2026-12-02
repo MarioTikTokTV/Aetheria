@@ -287,8 +287,10 @@ const ITEMS={
  'X-EP-Teiler':{icon:'itPrisma',key:1,toggle:'xshare',desc:'Von Dr. Kelvin umgebauter EP-Teiler. Kämpfende Animon erhalten volle EP, alle anderen im Team 50 % davon. A zum Ein-/Ausschalten.'}
 };
 const LEVEL_CAP=[15,22,30,38,45,50,55,60,65];
-const STATUS_NAME={brn:'BRA',psn:'GIF',par:'PAR',slp:'SLF'};
-const STATUS_COL={brn:'#f07a3a',psn:'#9a4fb0',par:'#d9b020',slp:'#8a8f99'};
+const STATUS_NAME={brn:'BRA',psn:'GIF',par:'PAR',slp:'SLF',fnt:'BSG'};
+const STATUS_COL={brn:'#f07a3a',psn:'#9a4fb0',par:'#d9b020',slp:'#8a8f99',fnt:'#b02a2a'};
+// Anzeige-Status: Besiegte Animon zeigen immer BSG (besiegt) statt BRA/GIF/PAR/SLF
+function shownStatus(m){return m.hp<=0?'fnt':m.status}
 
 // =============== KERN: Canvas, Assets, Eingabe, Zeichnen, Audio ===============
 const W=960,H=540,TS=48,SC=3;
@@ -1972,7 +1974,7 @@ function openMainMenu(){Audio_.sfx('sel');const entries=['Team','Bio-Scanner','T
 function monCard(m,x,y,w,sel,h=74){panel(x,y,w,h,.9);if(sel){ctx.strokeStyle='#e6c46a';ctx.lineWidth=4;rr(x+2,y+2,w-4,h-4,10);ctx.stroke()}
   const sp=SP[m.sp];monImg(sp,x+8,y+2,70);txt(monName(m),x+86,y+30,22);drawGender(m,x+w-90,y+30,20);txt('Lv '+m.lv,x+w-18,y+30,20,'#e6c46a','right');
   const f=m.hp/m.stats[0];bar(x+86,y+42,w-200,14,f,hpCol(f));txt(m.hp+'/'+m.stats[0],x+w-18,y+56,17,'#cfe9e6','right');
-  if(m.status){ctx.fillStyle=STATUS_COL[m.status];rr(x+86,y+60,46,16,5);ctx.fill();txt(STATUS_NAME[m.status],x+109,y+73,13,'#fff','center')}}
+  {const st=shownStatus(m);if(st){ctx.fillStyle=STATUS_COL[st];rr(x+86,y+60,46,16,5);ctx.fill();txt(STATUS_NAME[st],x+109,y+73,13,'#fff','center')}}}
 function openTeam(mode='view',cb,start=0){let i=Math.max(0,start),swap=-1;
   const L={draw(){ctx.fillStyle='rgba(8,20,26,.92)';ctx.fillRect(0,0,W,H);txt(mode==='pick'||mode==='battle'?'Wähle ein Animon':'Team',40,52,30,'#7af2e6');
       G.team.forEach((m,k)=>monCard(m,40+(k%2)*450,80+Math.floor(k/2)*96,430,k===i||k===swap,86));
@@ -2281,7 +2283,7 @@ function crystalShell(x,y,r){const t=performance.now()/500;ctx.save();ctx.global
     ctx.fillStyle=k%2?'#7af2e6':'#2fb8c4';ctx.beginPath();ctx.moveTo(px,py-26);ctx.lineTo(px+9,py);ctx.lineTo(px,py+10);ctx.lineTo(px-9,py);ctx.closePath();ctx.fill();ctx.strokeStyle='#e9fffb';ctx.lineWidth=2;ctx.stroke()}ctx.restore()}
 function hpBox(s,x,y,mine){const m=s.m;panel(x,y,410,mine?154:(B.o.trainer&&B.o.trainer.res?116:108),.92);txt(monName(m),x+24,y+36,24);ctx.font='700 24px '+FONT;drawGender(m,x+30+ctx.measureText(monName(m)).width,y+36,22);txt('Lv '+(mine?lvFromXp(m,s.xpS):m.lv),x+386,y+36,22,'#e6c46a','right');
   SP[m.sp].types.forEach((t,k)=>typeBadge(t,x+24+k*72,y+46,66,20));
-  if(m.status){ctx.fillStyle=STATUS_COL[m.status];rr(x+178,y+46,50,20,5);ctx.fill();txt(STATUS_NAME[m.status],x+203,y+61,14,'#fff','center')}
+  {const st=shownStatus(m);if(st){ctx.fillStyle=STATUS_COL[st];rr(x+178,y+46,50,20,5);ctx.fill();txt(STATUS_NAME[st],x+203,y+61,14,'#fff','center')}}
   if(!mine&&G.dex[m.sp]===2)spr('itSphere',x+340,y+44,1.4);
   const f=Math.max(0,s.shown)/m.stats[0],ky=mine?-4:0;txt('KP',x+24,y+92+ky,16,'#e6c46a');bar(x+56,y+78+ky,330,16,f,hpCol(f));
   if(mine){txt(Math.round(Math.max(0,s.shown))+' / '+m.stats[0],x+386,y+108,18,'#cfe9e6','right');
@@ -2436,7 +2438,7 @@ async function stage(s,k,v){const i=SKEY[k];const old=s.st[i];s.st[i]=Math.max(-
 async function withdraw(){if(B.me)undoTransform(B.me.m);await bmsg(B.o.duel?G.name+' ruft '+monName(B.me.m)+' zurück!':monName(B.me.m)+', komm zurück!',500);await banim('leave','me',300)}
 function pickTeam(forced){return new Promise(res=>{openTeam('battle',k=>{if(k<0){if(forced)return pickTeam(true).then(res);return res(-1)}if(!forced&&B&&k===B.mi){runScriptFn(()=>say(monName(G.team[k])+' kämpft bereits!'));return pickTeam(false).then(res)}if(G.team[k].hp<=0){runScriptFn(()=>say(monName(G.team[k])+' ist kampfunfähig.'));if(forced)return pickTeam(true).then(res);return res(-1)}res(k)},forced?Math.max(0,G.team.findIndex(m=>m.hp>0)):0)})}
 async function checkFaints(){
-  if(B.foe.m.hp<=0){Audio_.sfx('faint');await banim('faint','foe',600);B.anims.push({kind:'hidden',who:'foe',start:0,ms:1e9});
+  if(B.foe.m.hp<=0){B.foe.m.status=null;Audio_.sfx('faint');await banim('faint','foe',600);B.anims.push({kind:'hidden',who:'foe',start:0,ms:1e9});
     if(B.o.duel){await bmsg(monName(B.foe.m)+' von '+B.o.trainer.name+' wurde besiegt!',900);if(!B.foes.some(m=>m.hp>0))return 'win';
       Net.send({t:'ev',e:'needSwitch',snap:duelSnap()});B.msg={text:'Warte auf '+B.o.trainer.name+' …',ch:999,res:null};const r=await Net.wait('sw');if(!r)return 'abort';
       B.foe=side(B.foes[r.i]);B.fi=r.i;B.anims=B.anims.filter(a=>!(a.who==='foe'&&a.kind==='hidden'));
@@ -2453,7 +2455,7 @@ async function checkFaints(){
       if(swapTo>=0){B.participants=new Set();B.anims=B.anims.filter(a=>!(a.who==='me'&&a.kind==='hidden'));await mySendOut(swapTo)}
       return null}
     return 'win'}
-  if(B.me.m.hp<=0){Audio_.sfx('faint');await banim('faint','me',600);B.anims.push({kind:'hidden',who:'me',start:0,ms:1e9});await bmsg(B.o.duel?monName(B.me.m)+' von '+G.name+' ist kampfunfähig!':monName(B.me.m)+' ist kampfunfähig!',900);
+  if(B.me.m.hp<=0){B.me.m.status=null;Audio_.sfx('faint');await banim('faint','me',600);B.anims.push({kind:'hidden',who:'me',start:0,ms:1e9});await bmsg(B.o.duel?monName(B.me.m)+' von '+G.name+' ist kampfunfähig!':monName(B.me.m)+' ist kampfunfähig!',900);
     if(!teamAlive())return 'lose';
     const k=await pickTeam(true);B.anims=B.anims.filter(a=>!(a.kind==='hidden'&&a.who==='me'));await mySendOut(k);return null}
   return null}
