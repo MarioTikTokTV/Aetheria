@@ -272,6 +272,7 @@ const ITEMS={
  Kernsplitter:{icon:'itShard',key:1,desc:'Ein Splitter des Wurzelkerns. Er pulsiert im Takt deiner Animon. Schaltet den Resonanz-Ausbruch frei.'},
  'Safari-Ball':{icon:'itSphereWald',ball:1.5,desc:'Ein Ball, der nur in der Safari-Zone funktioniert.'},
  'Resonanzkapsel':{icon:'itCapsule',price:1500,ball:2,rageOnly:1,desc:'Spezial-Sphäre mit rotem Kristallkern. Die einzige Sphäre, die rasende Animon halten kann. Bei normalen Animon wirkt sie nicht.'},
+ 'Flugpfeife':{icon:'itRod',key:1,desc:'Die Pfeife des Vogelforschers. Öffne im Menü die KARTE, wähle eine besuchte Stadt und lass dich von einem großen Vogel-Animon hinfliegen.'},
  'Resonanzverstärker':{icon:'itPrisma',key:1,desc:'Ein Geschenk von Prof. Vance. Er verstärkt die Resonanz zu deinem Team: Deine Animon erhalten 50 % mehr EP aus Kämpfen.'},
  'Sonderbonbon':{icon:'itPrisma',candy:1,price:0,desc:'Ein seltenes Bonbon voller Energie. Ein Animon steigt sofort um ein Level auf.'},
  'Zugangskarte':{icon:'itShard',key:1,desc:'Eine Schlüsselkarte von Syndikat Null. Öffnet die Filiale in Stahlwerk.'},
@@ -1293,6 +1294,7 @@ mkHouse('lianH2','Haus der Kräuterfrau',['lianenheim',24,18],{id:'lh2',ch:'hexe
  m.npc({id:'tr_jg3',ch:'punk',x:26,y:21,dir:'up',sight:3,trainer:{name:'Dschungelpunk Rex',team:[['Faustino',22],['Tapsbär',22]],money:740,intro:['Ey, das ist MEIN Dschungel!'],next:['Tapsbär, Prankenhieb!'],post:'Na gut, ist auch dein Dschungel.'}});
  m.npc({id:'tr_jg4',ch:'npcF',x:5,y:24,dir:'right',sight:3,trainer:{name:'Botanikerin Linda',team:[['Kitzblatt',21],['Moosigel',21],['Dornigel',23]],money:760,intro:['Vorsicht mit den Farnen! Die stehen unter Naturschutz.','Und meine Animon auch!'],next:['Moosigel, Sporen!','Dornigel, Giftdornen!'],post:'Bitte nicht auf die Farne treten.'}});
  m.warp(15,31,2,1,'lianenheim',0,1,'down',-1);m.warp(17,31,2,1,'lianenheim',0,1,'down',-3);
+ m.npc({id:'vogelforscher',ch:'scientist',x:20,y:27,dir:'left',cond:()=>G.badges.includes('Volt'),run:'vogelforscher'});
  m.warp(17,7,2,1,'smaragdgrotte',15,24,'up');
 })();
 
@@ -1615,7 +1617,7 @@ function loadMap(id,x,y,dir){const m=MAPS[id];G.surf=false;if(m.plates)m.lit=new
   if(m.hasMt===undefined)m.hasMt=m.cells.some(r=>r.some(isMt));
   world.map=m;G.map=id;G.x=x;G.y=y;if(dir)G.dir=dir;world.px=x*TS;world.py=y*TS;world.moving=null;
   world.npcs=m.npcs.filter(n=>!n.cond||n.cond()).filter(n=>!G.flags['gone_'+n.id]).map(n=>Object.assign({},n,{ox:n.x,oy:n.y,px:n.x*TS,py:n.y*TS,t:rnd(120)}));
-  fixStairs(m);if(typeof MUSIC_MAP!=='undefined'&&MUSIC_MAP[id])m.music=MUSIC_MAP[id];if(m.music)Audio_.play(m.music);
+  fixStairs(m);markVisited(id);if(typeof MUSIC_MAP!=='undefined'&&MUSIC_MAP[id])m.music=MUSIC_MAP[id];if(m.music)Audio_.play(m.music);
   if(!m.indoor||id==='arena'){world.banner={t:m.name,until:performance.now()+2200}}netPos()}
 function npcAt(x,y){return world.npcs.find(n=>n.x===x&&n.y===y&&!n.hidden)}
 function itemAt(x,y){return world.map.items.find(i=>i.x===x&&i.y===y&&!G.flags[i.flag])}
@@ -1877,7 +1879,7 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
   const onEntry=(x,y)=>m.warps.some(w=>x>=w.x&&x<w.x+(w.w||1)&&y>=w.y&&y<w.y+(w.h||1))||cell(m,x,y)==='5'||m.objs.some(o=>o.deco&&o.x===x&&o.y===y);
   const ptx=[Math.floor(world.px/TS),Math.ceil(world.px/TS)],pty=[Math.floor(world.py/TS),Math.ceil(world.py/TS)];
   const pTop=onEntry(G.x,G.y)||ptx.some(x=>pty.some(y=>onEntry(x,y)))||(world.lock>0&&world.fade>0);
-  draws.push({y:pTop?1e9:world.py+TS,f:()=>{if(m.under){drawDiver(world.px-cx,world.py-cy);return}if(G.surf){spr('raft',world.px-cx-12,world.py-cy+18+Math.sin(world.anim/10)*2)}charSprite(G.look||'player',G.dir,G.surf?0:pf,world.px-cx,world.py+TS-24*SC-cy+2+hop-(G.surf?8:0));
+  if(!world.hidePlayer)draws.push({y:pTop?1e9:world.py+TS,f:()=>{if(m.under){drawDiver(world.px-cx,world.py-cy);return}if(G.surf){spr('raft',world.px-cx-12,world.py-cy+18+Math.sin(world.anim/10)*2)}charSprite(G.look||'player',G.dir,G.surf?0:pf,world.px-cx,world.py+TS-24*SC-cy+2+hop-(G.surf?8:0));
     if(cell(m,G.x,G.y)==='"'&&!world.moving){const idx=groundTile(m,G.x,G.y,'"');const sx=(idx%16)*16,sy=Math.floor(idx/16)*16;ctx.drawImage(IMG.tiles,sx,sy+9,16,7,G.x*TS-cx,G.y*TS-cy+27,TS,21)}}});
   netDraws(draws,cx,cy,m);
   draws.sort((a,b)=>a.y-b.y).forEach(d=>d.f());drawSplash(cx,cy);drawBiome(m,cx,cy);drawRain(m);netHud()
@@ -2070,7 +2072,75 @@ function addItem(n,c=1){G.bag[n]=(G.bag[n]||0)+c}
 function useItemCount(n){G.bag[n]--;if(G.bag[n]<=0)delete G.bag[n]}
 
 // ---------- Hauptmenue
-function openMainMenu(){Audio_.sfx('sel');const entries=['Team','Bio-Scanner','Tasche','Siegel','Speichern','Optionen','Zurück'];let i=0;
+// =============== REGIONSKARTE + FLIEGEN (freigeschaltet durch die Vogelforscher-Quest nach dem 4. Siegel) ===============
+const FLY_MAP={
+ 1:{name:'Region Veldora',nodes:[['wurzeltal','Wurzeltal',110,440],['bluetenhain','Blütenhain-Stadt',130,330],['glutstein','Glutstein-City',250,250],['coralia','Hafenstadt Coralia',390,330],
+   ['perlinsel','Perlinsel',470,450],['lianenheim','Lianenheim',510,230],['stahlwerk','Stahlwerk-Metropole',640,300],['kristallposten','Kristall-Außenposten',740,410],['sonnenrast','Oase Sonnenrast',860,350],
+   ['irrlicht','Moor-Siedlung Irrlicht',840,220],['nordkap','Nordkap-Station',760,120],['kloster','Gipfelkloster Aether',600,110],['ligaLobby','Wurzelkern (Liga)',440,130]],
+   edges:[['wurzeltal','bluetenhain'],['bluetenhain','glutstein'],['glutstein','coralia'],['coralia','perlinsel'],['coralia','lianenheim'],['lianenheim','stahlwerk'],['stahlwerk','kristallposten'],
+   ['kristallposten','sonnenrast'],['sonnenrast','irrlicht'],['irrlicht','nordkap'],['nordkap','kloster'],['kloster','ligaLobby']]},
+ 2:{name:'Region Solvaris',nodes:[['sonnhafen','Sonnhafen',110,440],['salzbruck','Salzbrück',210,350],['mangrovia','Mangrovia',310,440],['vitrea','Glasstadt Vitrea',410,350],['mirad','Oase Mirad',510,440],
+   ['helion','Tempelstadt Helion',600,350],['aurum','Schmiedeberg Aurum',710,430],['pyra','Feuerinsel Pyra',850,440],['specula','Spiegelstadt Specula',850,310],['rabenruh','Rabenruh',730,250],
+   ['moderbad','Moderbad',600,210],['zenit','Zenit',470,160],['sonnenliga','Sonnenliga',320,110],['astrum','Sternwarte Astrum',630,100]],
+   edges:[['sonnhafen','salzbruck'],['salzbruck','mangrovia'],['mangrovia','vitrea'],['vitrea','mirad'],['mirad','helion'],['helion','aurum'],['aurum','pyra'],['pyra','specula'],['specula','rabenruh'],
+   ['rabenruh','moderbad'],['moderbad','zenit'],['zenit','sonnenliga'],['zenit','astrum']]}};
+const FLY_IDS={};for(const r in FLY_MAP)FLY_MAP[r].nodes.forEach(n=>FLY_IDS[n[0]]=+r);
+// Landeplatz: vor dem Resonanz-Zentrum (bzw. vor dem eigenen Haus / vor der Liga-Halle)
+function flyLanding(id){
+  if(id==='wurzeltal'){const w=MAPS.home.warps.find(w=>w.to==='wurzeltal');return {map:'wurzeltal',x:w.tx,y:w.ty}}
+  if(id==='ligaLobby'){const w=MAPS.ligaLobby.warps.find(w=>!w.door&&MAPS[w.to]&&!MAPS[w.to].indoor);return {map:w.to,x:w.tx,y:w.ty}}
+  const m=MAPS[id];const c=m.warps.find(w=>MAPS[w.to]&&MAPS[w.to].style==='center');if(c){const b=MAPS[c.to].warps.find(w=>w.to===id);if(b)return {map:id,x:b.tx,y:b.ty}}
+  return {map:id,x:m.start?m.start[0]:Math.floor(m.w/2),y:m.start?m.start[1]:Math.floor(m.h/2)}}
+function markVisited(id){G.visited=G.visited||{};if(FLY_IDS[id]){G.visited[id]=1;G.lastTown=id}}
+function canFlyHere(){const m=world.map;return !!m&&!m.indoor&&m.bg!=='cave'&&!m.dark&&!m.safari&&!m.under&&!G.surf}
+function birdSil(x,y,sc,t){const f=Math.sin(t/70)*sc*26;ctx.save();ctx.fillStyle='rgba(12,16,24,.92)';ctx.translate(x,y);
+  ctx.beginPath();ctx.ellipse(0,0,46*sc,16*sc,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(40*sc,-8*sc,13*sc,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(52*sc,-10*sc);ctx.lineTo(74*sc,-4*sc);ctx.lineTo(52*sc,-2*sc);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-40*sc,-4*sc);ctx.lineTo(-84*sc,-22*sc);ctx.lineTo(-78*sc,4*sc);ctx.lineTo(-84*sc,22*sc);ctx.lineTo(-40*sc,6*sc);ctx.fill();
+  for(const s2 of [-1,1]){ctx.beginPath();ctx.moveTo(-18*sc,0);ctx.quadraticCurveTo(-10*sc,s2*(-40*sc)-f*s2*.2,-60*sc,s2*(-70*sc)-f*s2);ctx.lineTo(-20*sc,s2*(-60*sc)-f*s2*.6);
+    ctx.quadraticCurveTo(10*sc,s2*(-50*sc)-f*s2*.4,22*sc,-2*sc);ctx.fill()}ctx.restore()}
+function birdFly(from,to,ms,carry){return new Promise(res=>{const t0=performance.now();const L={draw(){const p=Math.min(1,(performance.now()-t0)/ms),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+    const x=from[0]+(to[0]-from[0])*e,y=from[1]+(to[1]-from[1])*e-Math.sin(p*Math.PI)*30;
+    if(carry)charSprite(G.look||'player','down',0,x-TS/2,y+18,SC);birdSil(x,y,1.1,performance.now())},
+    update(){if(performance.now()-t0>=ms){popLayer(L);res()}}};pushLayer(L)})}
+function playerScreen(){const [cx,cy]=camera();return [world.px-cx+TS/2,world.py-cy-TS*.4]}
+async function flyTo(id){const d=flyLanding(id);world.lock++;Audio_.sfx('res');
+  const [px,py]=playerScreen();
+  await birdFly([px-W*.7,py-H*.7],[px,py],900,false);world.hidePlayer=1;Audio_.sfx('ok');
+  await birdFly([px,py],[px+W*.7,py-H*.8],900,true);
+  await fadeOut(350);loadMap(d.map,d.x,d.y,'down');world.hidePlayer=1;markVisited(id);await fadeIn(350);
+  const [qx,qy]=playerScreen();
+  await birdFly([qx-W*.7,qy-H*.8],[qx,qy],1000,true);world.hidePlayer=0;Audio_.sfx('ok');
+  await birdFly([qx,qy],[qx+W*.7,qy-H*.7],800,false);
+  world.lock--;if(saveGame)saveGame(true)}
+function openFlyMap(){const reg=(world.map&&world.map.region===2)?2:1;const R=FLY_MAP[reg];const vis=G.visited||{};
+  const nodes=R.nodes;let sel=Math.max(0,nodes.findIndex(n=>n[0]===(G.lastTown&&FLY_IDS[G.lastTown]===reg?G.lastTown:'')));if(!vis[nodes[sel][0]])sel=Math.max(0,nodes.findIndex(n=>vis[n[0]]));
+  const ox=40,oy=80,cur=G.lastTown;
+  const L={full:1,draw(){ctx.fillStyle='#0b1a20';ctx.fillRect(0,0,W,H);
+      // Pergament
+      ctx.fillStyle='#e9dcb8';ctx.fillRect(ox-20,oy-20,W-2*ox+40,H-oy-76);ctx.strokeStyle='#8a6a3a';ctx.lineWidth=4;ctx.strokeRect(ox-20,oy-20,W-2*ox+40,H-oy-76);
+      for(let k=0;k<40;k++){ctx.fillStyle='rgba(140,110,60,.08)';ctx.fillRect(ox+(k*137)%(W-2*ox),oy+(k*71)%(H-oy-80),60,3)}
+      txt(R.name,W/2,48,30,'#7af2e6','center');
+      ctx.setLineDash([10,8]);ctx.lineWidth=5;
+      for(const [a,b] of R.edges){const A=nodes.find(n=>n[0]===a),Bn=nodes.find(n=>n[0]===b);const both=vis[a]&&vis[b];ctx.strokeStyle=both?'#8a5a2a':'rgba(138,90,42,.3)';
+        ctx.beginPath();ctx.moveTo(ox+A[2]*.92,oy+A[3]*.74);ctx.lineTo(ox+Bn[2]*.92,oy+Bn[3]*.74);ctx.stroke()}
+      ctx.setLineDash([]);
+      nodes.forEach((n,k)=>{const x=ox+n[2]*.92,y=oy+n[3]*.74,v=vis[n[0]];
+        ctx.fillStyle=v?'#2fb8c4':'#a89a7a';ctx.strokeStyle='#3a2a14';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,v?13:9,0,7);ctx.fill();ctx.stroke();
+        if(n[0]===cur){ctx.strokeStyle=`rgba(232,80,58,${.6+.4*Math.sin(performance.now()/200)})`;ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y,20,0,7);ctx.stroke()}
+        txt(v?n[1]:'???',x,y+34,16,v?'#3a2a14':'#8a7a5a','center',false);
+        if(k===sel){ctx.strokeStyle='#e8503a';ctx.lineWidth=3;ctx.strokeRect(x-22,y-22,44,44)}});
+      panel(24,H-74,W-48,56);const n=nodes[sel];const fly=G.flags.fly&&canFlyHere();
+      txt(vis[n[0]]?n[1]:'Noch nicht besucht',48,H-38,22,'#e6c46a');
+      txt(!G.flags.fly?'Fliegen ist noch nicht freigeschaltet  ·  B: Schließen':!canFlyHere()?'Hier kannst du nicht losfliegen  ·  B: Schließen':'A: Hierhin fliegen  ·  B: Schließen',W-48,H-38,18,'#dfe','right',false)},
+    update(){const n0=nodes[sel];const pick=(dx,dy)=>{let best=-1,bd=1e9;nodes.forEach((n,k)=>{if(k===sel)return;const ddx=n[2]-n0[2],ddy=n[3]-n0[3];if(ddx*dx+ddy*dy<=0)return;
+        const d=Math.hypot(ddx,ddy)+Math.abs(dx?ddy:ddx)*1.5;if(d<bd){bd=d;best=k}});if(best>=0){sel=best;Audio_.sfx('sel')}};
+      if(nav('left'))pick(-1,0);if(nav('right'))pick(1,0);if(nav('up'))pick(0,-1);if(nav('down'))pick(0,1);
+      if(take('b')||take('menu')){popLayer(L);return}
+      if(take('a')){const n=nodes[sel];if(!G.flags.fly||!canFlyHere()||!vis[n[0]]){Audio_.sfx('bump');return}
+        runScriptFn(async()=>{const k=await ask('Möchtest du nach '+n[1]+' fliegen?',['Ja','Nein'],null,1);if(k!==0)return;
+          while(LAYERS.length)popLayer(LAYERS[LAYERS.length-1]);await flyTo(n[0])})}}};pushLayer(L)}
+function openMainMenu(){Audio_.sfx('sel');const entries=['Team','Bio-Scanner','Tasche','Karte','Siegel','Speichern','Optionen','Zurück'];let i=0;
   const L={draw(){const x=W-290,y=24;panel(x,y,266,entries.length*50+30);entries.forEach((e,k)=>{const dis=(e==='Team'&&!G.team.length)||(e==='Bio-Scanner'&&!G.flags.scanner);txt(e,x+50,y+52+k*50,25,dis?'#6f8a8f':'#f4f1e8');if(k===i)cursor(x+22,y+44+k*50)});
       panel(24,H-86,360,62);txt(G.name+'  ·  '+G.money+' Æ  ·  Siegel '+G.badges.length,46,H-46,22,'#e6c46a')},
     update(){if(nav('up'))i=(i+entries.length-1)%entries.length;if(nav('down'))i=(i+1)%entries.length;
@@ -2080,6 +2150,7 @@ function openMainMenu(){Audio_.sfx('sel');const entries=['Team','Bio-Scanner','T
         else if(e==='Team'&&G.team.length)openTeam();
         else if(e==='Bio-Scanner'&&G.flags.scanner)openDex();
         else if(e==='Tasche')openBag();
+        else if(e==='Karte')openFlyMap();
         else if(e==='Siegel')openBadges();
         else if(e==='Speichern'){popLayer(L);runScriptFn(async()=>{saveGame();await say('Spielstand gespeichert.')})}
         else if(e==='Optionen')openOptions();}}};pushLayer(L)}
@@ -2646,7 +2717,7 @@ async function throwBall(it){useItemCount(it);B.throwFx={it,start:performance.no
   B.throwFx=null;B.anims=B.anims.filter(a=>!(a.kind==='hidden'&&a.who==='foe'));await bmsg(['Oh nein! Es hat sich befreit!','Fast hätte es geklappt!','Argh! Beinahe!'][Math.min(2,shakes)],900);return false}
 
 // ---- Einstiegspunkte
-async function wildBattle(enc){runScriptFn(async()=>{const tot=enc.list.reduce((a,e)=>a+e[1],0);let r=Math.random()*tot,e=enc.list[0];for(const x of enc.list){r-=x[1];if(r<=0){e=x;break}}
+async function wildBattle(enc){if(world.map&&world.map.id==='dschungel'&&G.flags.kikoQuest&&!G.flags.kikoFound){runScript('kikoEncounter');return}runScriptFn(async()=>{const tot=enc.list.reduce((a,e)=>a+e[1],0);let r=Math.random()*tot,e=enc.list[0];for(const x of enc.list){r-=x[1];if(r<=0){e=x;break}}
   const lv=e[2]+rnd(e[3]-e[2]+1);const foe=makeMon(e[0],lv);const rage=rollRage();if(rage)enrage(foe);const res=await startBattle({foes:[foe],rage});await afterBattle(res)})}
 // ---- Rasende Animon ----
 // Jedes Gebiet hat eine feste Rate zwischen 1 und 5 %. Erst nach dem rasenden Kieselbub am Bohrturm (Flag rage1).
@@ -2696,6 +2767,8 @@ function saveGame(){if(Duel.active)return false;try{localStorage.setItem(SAVE_KE
 function loadGame(){try{const s=localStorage.getItem(SAVE_KEY);if(!s)return false;G=JSON.parse(s);migrateSave();G.opts=G.opts||{eff:true};if(G.opts.vol!==undefined)Audio_.setVol(G.opts.vol);[...G.team,...G.boxes.flat()].forEach(m=>{if(!m)return;if(m.g===undefined)m.g=monGender(m.sp);if(m.nat===undefined){m.nat=NEUTRAL_NATS[rnd(5)];refreshStats(m)}});return true}catch(e){return false}}
 function migrateSave(){G.flags=G.flags||{};G.bag=G.bag||{};const notes=[],hints=[];
   delete G.bag['Rasereikristall'];delete G.rageLure;delete G._synDrop;
+  if(!G.visited){G.visited={};const b=G.badges.length;const order=[['wurzeltal',0],['bluetenhain',0],['glutstein',1],['coralia',2],['lianenheim',3],['stahlwerk',3],['perlinsel',3],['kristallposten',4],['sonnenrast',5],['irrlicht',5],['nordkap',6],['kloster',7],['ligaLobby',8]];
+    order.forEach(([id,need])=>{if(b>=need)G.visited[id]=1});if(G.region===2)(G.badges2||[]).length>=0&&['sonnhafen'].forEach(id=>G.visited[id]=1);if(G.map&&FLY_IDS[G.map])G.visited[G.map]=1}
   if(G.flags.rage1&&!G.flags.kapseln){G.flags.kapseln=1;addItem('Resonanzkapsel',5);notes.push('5 Resonanzkapseln')}
   if(!G.boxes){G.boxes=[];const old=(G.box||[]).filter(Boolean);for(let i=0;i<old.length;i++){const b=Math.floor(i/30);while(G.boxes.length<=b)G.boxes.push(Array(30).fill(null));G.boxes[b][i%30]=old[i]}delete G.box}
   ensureBoxes();
@@ -3858,6 +3931,32 @@ async function watchDuel(){const o=nearDuel();if(!o)return;const hostId=o.dh;
 let OBJ={},TIDX={},CHARS=[];
 // Feste Spiellogik mit 60 Schritten pro Sekunde – unabhängig von der Bildwiederholrate (60/144/240/260 Hz …)
 const STEP=1000/60;let lastT=0,acc=0;
+Object.assign(SCRIPTS,{
+ async vogelforscher(){const who='Vogelforscher Pio';
+   if(G.flags.fly){await say('Kiko und seine großen Verwandten tragen dich überall hin, wo du schon warst. Öffne einfach die Karte im Menü!',who);return}
+   if(G.flags.kikoFound){
+     await say('Ist das … KIKO! Du hast ihn gefunden! Komm her, mein Kleiner!',who);Audio_.sfx('caught');
+     await say('Kiko flattert von deiner Schulter und kuschelt sich an Pio.');
+     await say('Danke, wirklich. Weißt du was? Kiko gehört zu einem Schwarm großer Tukanio-Verwandter, die Menschen tragen können.',who);
+     await say('Mit dieser Pfeife rufst du sie. Sie fliegen dich zu jeder Stadt, die du schon besucht hast.',who);
+     G.flags.fly=1;addItem('Flugpfeife',1);Audio_.sfx('caught');await say('Du hast die FLUGPFEIFE erhalten!');
+     await say('Öffne im Menü die KARTE, wähle eine Stadt und bestätige. Drinnen und in Höhlen können sie dich aber nicht abholen.',who);return}
+   if(!G.flags.kikoQuest){G.flags.kikoQuest=1;
+     await say('Oh … hallo. Entschuldige, ich bin ganz durcheinander. Ich bin Pio, Vogelforscher.',who);
+     await say('Mein Tukanio Kiko ist mir davongeflogen! Das Gewitter über dem Regenpfad hat ihn erschreckt.',who);
+     await say('Er versteckt sich bestimmt irgendwo hier im Unterholz. Er trägt einen blauen Ring am Bein.',who);
+     await say('Wenn du ihm begegnest – bitte bring ihn zu mir zurück!',who);return}
+   await say('Hast du Kiko schon gesehen? Er muss hier irgendwo im Unterholz sein …',who)},
+ async kikoEncounter(){
+   await say('Im Unterholz raschelt es … Ein Tukanio mit einem blauen Ring am Bein! Das muss Kiko sein!');
+   await say('Kiko ist völlig verängstigt und greift an!');
+   const foe=makeMon('Tukanio',21);foe.nick='Kiko';
+   const res=await startBattle({foes:[foe],noCatch:1});
+   if(res==='win'){G.flags.kikoFound=1;await say('Kiko ist erschöpft – aber ruhig. Er erkennt, dass du ihm helfen willst, und setzt sich auf deine Schulter.');
+     await say('Bring Kiko zum Vogelforscher Pio zurück!');await afterBattle('win');return}
+   if(res==='run'){await say('Kiko flattert zurück ins Unterholz …');}
+   await afterBattle(res)}
+});
 function frame(t){requestAnimationFrame(frame);if(!lastT)lastT=t;acc+=Math.min(250,t-lastT);lastT=t;
   let n=0;while(acc>=STEP-1&&n<5){acc-=STEP;n++;try{frameInner()}catch(e){console.error(e)}}if(n>=5)acc=0}
 function frameInner(){pollPad();
