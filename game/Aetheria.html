@@ -1617,7 +1617,7 @@ function loadMap(id,x,y,dir){const m=MAPS[id];G.surf=false;if(m.plates)m.lit=new
   if(m.hasMt===undefined)m.hasMt=m.cells.some(r=>r.some(isMt));
   world.map=m;G.map=id;G.x=x;G.y=y;if(dir)G.dir=dir;world.px=x*TS;world.py=y*TS;world.moving=null;
   world.npcs=m.npcs.filter(n=>!n.cond||n.cond()).filter(n=>!G.flags['gone_'+n.id]).map(n=>Object.assign({},n,{ox:n.x,oy:n.y,px:n.x*TS,py:n.y*TS,t:rnd(120)}));
-  fixStairs(m);markVisited(id);if(typeof MUSIC_MAP!=='undefined'&&MUSIC_MAP[id])m.music=MUSIC_MAP[id];if(m.music)Audio_.play(m.music);
+  cleanMap(m);fixStairs(m);markVisited(id);if(typeof MUSIC_MAP!=='undefined'&&MUSIC_MAP[id])m.music=MUSIC_MAP[id];if(m.music)Audio_.play(m.music);
   if(!m.indoor||id==='arena'){world.banner={t:m.name,until:performance.now()+2200}}netPos()}
 function npcAt(x,y){return world.npcs.find(n=>n.x===x&&n.y===y&&!n.hidden)}
 function itemAt(x,y){return world.map.items.find(i=>i.x===x&&i.y===y&&!G.flags[i.flag])}
@@ -1734,6 +1734,9 @@ function stairSprite(kind,pal){const [hi,mid,lo,acc]=STAIR_PAL[pal];return ptile
     for(let i=0;i<4;i++){const x0=i*4,h=4+i*3,ty=16-h;R(x0,ty,4,h,mid);R(x0,ty,4,1,hi);R(x0,ty+1,1,h-1,hi);R(x0+3,ty+1,1,h-1,lo)}
     R(0,15,16,1,lo);
     for(let k=0;k<14;k++)R(k+1,Math.round(9-k*.62),1,1,acc);R(2,8,1,5,acc);R(8,5,1,5,acc);R(14,0,1,6,acc)}})}
+// Kartenbereinigung: einzelne Lava-/Wand-Kacheln ohne erkennbare Form entfernt (ersetzt durch Umgebung)
+const MAP_CLEANUP={"glutstollen":[[15,7,"k"],[22,4,"O"],[20,7,";"],[23,8,";"],[20,12,"O"]],"dampfgrotte":[[5,22,";"],[9,22,";"],[11,22,"O"],[10,23,"k"],[2,24,"O"],[11,24,"O"],[9,26,";"],[10,26,"O"],[9,28,"O"]],"minenschacht":[[21,8,"z"]],"frosthoehle":[[9,22,"y"],[9,23,"y"]],"route22":[[17,39,"é"]],"pyra":[[3,5,"é"],[23,9,"é"],[19,11,"é"],[25,11,"é"],[3,19,"é"],[25,19,"é"]],"spiegelgrotte":[[22,4,"Ü"],[26,4,"Ü"],[8,5,"Ü"],[8,15,"Ü"],[22,16,"Ü"],[26,16,"Ü"]]};
+function cleanMap(m){if(m._clean)return;m._clean=1;(MAP_CLEANUP[m.id]||[]).forEach(([x,y,c])=>{if(m.cells[y]&&'^O'.includes(m.cells[y][x]))m.cells[y][x]=c})}
 function fixStairs(m){if(m._stairs)return;m._stairs=1;for(const o of m.objs){if(o.s!=='stairs')continue;const w=m.warps.find(w=>w.x===o.x&&w.y===o.y);
   const down=w&&STAIR_LEVEL[w.to]!==undefined&&STAIR_LEVEL[m.id]!==undefined?STAIR_LEVEL[w.to]<STAIR_LEVEL[m.id]:true;o.s='stairs'+(down?'D':'U')+'_'+stairPal(m);
   if(!OBJ[o.s])OBJ[o.s]=OBJ.stairs}}
