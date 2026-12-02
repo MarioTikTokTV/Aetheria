@@ -2138,7 +2138,7 @@ async function flyTo(id){const d=flyLanding(id);world.lock++;Audio_.sfx('res');
   const [qx,qy]=playerScreen();
   await birdFly([qx-W*.7,qy-H*.8],[qx,qy],1000,true);world.hidePlayer=0;Audio_.sfx('ok');
   await birdFly([qx,qy],[qx+W*.7,qy-H*.7],800,false);
-  world.lock--;if(saveGame)saveGame(true)}
+  world.lock--}
 
 const FLY_DESC={wurzeltal:'Ein ruhiges Dorf zwischen Wiesen. Hier beginnt deine Reise.',bluetenhain:'Stadt der Blüten. Arena: Flora (Pflanze).',glutstein:'Bergbaustadt am Vulkan. Arena: Ignis (Feuer).',
  coralia:'Hafenstadt an der Bucht. Arena: Marina (Wasser).',perlinsel:'Kleine Insel in der Bucht.',lianenheim:'Stelzendorf im Regenwald.',stahlwerk:'Industriestadt. Arena: Volt (Elektro).',
@@ -2845,6 +2845,9 @@ function evoScene(m){return new Promise(res=>{const from=SP[m.sp],to=SP[m.pendin
 // =============== STORY: Skripte, Titel, Intro, Speichern ===============
 const SAVE_KEY='aetheria_save_v1';
 function newGame(){G={opts:{eff:true},name:'Ari',map:'home',x:2,y:3,dir:'down',team:[],boxes:[Array(30).fill(null),Array(30).fill(null)],bag:{},money:500,badges:[],flags:{},dex:{},steps:0,lastHeal:{map:'home',x:5,y:5}}}
+let pendingSave=null;function checkpointSave(why){pendingSave=why||1}
+// Animon durch Tausch erhalten: Spiel speichert automatisch (für alle Tausch-Stellen aufrufen)
+function tradeReceived(m){checkpointSave('tausch')}
 function saveGame(){if(Duel.active)return false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(G));return true}catch(e){return false}}
 function loadGame(){try{const s=localStorage.getItem(SAVE_KEY);if(!s)return false;G=JSON.parse(s);migrateSave();G.opts=G.opts||{eff:true};if(G.opts.vol!==undefined)Audio_.setVol(G.opts.vol);[...G.team,...G.boxes.flat()].forEach(m=>{if(!m)return;abOf(m);if(m.g===undefined)m.g=monGender(m.sp);if(m.nat===undefined){m.nat=NEUTRAL_NATS[rnd(5)];refreshStats(m)}});return true}catch(e){return false}}
 function migrateSave(){G.flags=G.flags||{};G.bag=G.bag||{};if(G.flags.kael6||G.flags.champ)G.flags.sieg=1;if(!G.flags.flipMig1){G.flags.flipMig1=1;for(const k of Object.keys(G.flags)){const mm=k.match(/^py_(route4|tropfstein)_(\d+)_(\d+)$/);if(mm){delete G.flags[k];G.flags['py_'+mm[1]+'_'+mm[2]+'_'+(MAPS[mm[1]].h-1-(+mm[3]))]=1}}}const notes=[],hints=[];
@@ -3297,7 +3300,7 @@ const SCRIPTS={
    await say('Hier zählt nur eines: reine Pflanzenkraft. Und wenn die Kernresonanz in meinen Animon erwacht … dann blüht dir etwas!','Flora');
    const res=await startBattle({foes:[makeMon('Kitzblatt',10),makeMon('Rankwolf',12)],trainer:{name:'Arenaleiterin Flora',ch:'flora',res:1,intro:['Spürst du den Duft? Das ist die Ruhe vor dem Sturm.','Meine Pflanzen haben hier jahrelang Wurzeln geschlagen – heute blühen sie nur für dich!'],next:['Rankwolf, zeig ihnen, wie wild der Wald sein kann!'],lose:'Oh … meine Blüten neigen sich vor dir.'},bg:'greenhouse',music:'gym'});
    if(res!=='win'){await afterBattle(res);return}
-   Audio_.play('victory',true);G.badges.push('Flora');G.money+=1200;
+   Audio_.play('victory',true);G.badges.push('Flora');checkpointSave('arena');G.money+=1200;
    await say('Wundervoll! Deine Animon wachsen über sich hinaus.','Flora');
    Audio_.sfx('caught');await say('Du erhältst das WÄCHTER-SIEGEL „Blüte“! Gehorchende Animon können nun bis Level '+capLevel()+' wachsen.');
    addItem('Mega-Sphäre',2);await say('Du erhältst 1200 Æ und 2× Mega-Sphäre.');
@@ -3377,7 +3380,7 @@ const SCRIPTS={
    const res=await startBattle({foes:[makeMon('Glutechse',15),makeMon('Glutling',15),makeMon('Glutechse',17)],trainer:{name:'Arenaleiter Ignis',ch:'ignis',res:1,
      intro:['Spür die Hitze! Hier schmelzen Zweifel wie Erz.','Zeig mir, dass deine Animon nicht verbrennen!'],next:['Glutling, Funkenflug!','Mein Partner! Entfache alles, Glutechse!'],lose:'… Die Glut erlischt. Aber sie glimmt in dir weiter.'},bg:'gymfire',music:'gym'});
    if(res!=='win'){await afterBattle(res);return}
-   Audio_.play('victory',true);G.badges.push('Ignis');G.money+=1600;
+   Audio_.play('victory',true);G.badges.push('Ignis');checkpointSave('arena');G.money+=1600;
    await say('Unglaublich! Du hast meine Flammen nicht gelöscht – du hast sie gelenkt.','Ignis');
    Audio_.sfx('caught');await say('Du erhältst das WÄCHTER-SIEGEL „Glut“! Gehorchende Animon können nun bis Level '+capLevel()+' wachsen.');
    await say('Mit dem Glut-Siegel können deine Animon außerhalb von Kämpfen ZERTRÜMMERN: Rissige Felsbrocken lassen sich jetzt zerschlagen.');
@@ -3409,7 +3412,7 @@ const SCRIPTS={
    const res=await startBattle({foes:[makeMon('Muschelin',19),makeMon('Quakiri',20),makeMon('Bachotter',22)],trainer:{name:'Arenaleiterin Marina',ch:'marina',res:1,
      intro:['Ruhig wie die Ebbe … bis die Flut kommt!','Meine Animon kennen jede Strömung. Halt dich fest!'],next:['Quakiri, spring in die Welle!','Bachotter, zeig ihnen die Tiefe!'],lose:'Die Flut weicht. Du hast sie gelesen wie ein Kapitän.'},bg:'gymwater',music:'gym'});
    if(res!=='win'){await afterBattle(res);return}
-   Audio_.play('victory',true);G.badges.push('Marina');G.money+=2000;
+   Audio_.play('victory',true);G.badges.push('Marina');checkpointSave('arena');G.money+=2000;
    await say('Wunderbar! Deine Animon schwimmen mit dir, nicht gegen dich.','Marina');
    Audio_.sfx('caught');await say('Du erhältst das WÄCHTER-SIEGEL „Gezeiten“! Gehorchende Animon können nun bis Level '+capLevel()+' wachsen.');
    await say('Mit dem Gezeiten-Siegel können deine Animon SURFEN: Sprich das Wasser an, um ein Resonanz-Floß zu bilden.');
@@ -3460,7 +3463,7 @@ const SCRIPTS={
    const res=await startBattle({foes:[makeMon('Funkling',23),makeMon('Ampereon',24),makeMon('Voltfuchs',26)],trainer:{name:'Arenaleiter Volt',ch:'volt',res:1,
      intro:['Spürst du das Knistern? Das ist die Stadt, die wieder atmet!','Lass uns die Sicherungen durchbrennen lassen!'],next:['Ampereon, Hochspannung!','Voltfuchs – mein Blitz in Fuchsgestalt!'],lose:'Kurzschluss! Ha, was für ein Kampf!'},bg:'gymvolt',music:'gym'});
    if(res!=='win'){await afterBattle(res);return}
-   Audio_.play('victory',true);G.badges.push('Volt');G.money+=2400;
+   Audio_.play('victory',true);G.badges.push('Volt');checkpointSave('arena');G.money+=2400;
    await say('Unglaublich! Du hast mehr Energie als die ganze Metropole!','Volt');
    Audio_.sfx('caught');await say('Du erhältst das WÄCHTER-SIEGEL „Funke“! Gehorchende Animon können nun bis Level '+capLevel()+' wachsen.');
    await say('Mit dem Funken-Siegel können deine Animon KLETTERN – steile Felswände sind bald kein Hindernis mehr.');
@@ -3534,7 +3537,7 @@ async function intro(){newGame();
   await say('Du bist zuhause in Wurzeltal. Unten wartet Mama.')}
 
 // =============== STORY II: Splitterhalde bis Liga ===============
-function gymWin(badge,money,lines){return (async()=>{Audio_.play('victory',true);G.badges.push(badge);G.money+=money;
+function gymWin(badge,money,lines){return (async()=>{Audio_.play('victory',true);G.badges.push(badge);checkpointSave('arena');G.money+=money;
   for(const [t,who] of lines.pre)await say(t,who);
   Audio_.sfx('caught');await say('Du erhältst das WÄCHTER-SIEGEL „'+lines.siegel+'“! Gehorchende Animon können nun bis Level '+capLevel()+' wachsen.');
   for(const [t,who] of lines.post)await say(t,who)})()}
@@ -3691,7 +3694,7 @@ Object.assign(SCRIPTS,{
    await say('Doch die Kerne singen nicht nur hier. Vane wartet in Solvaris, und über den Wolken hängen die Brücken von Utopia.','Aldric');
    await say('Verdaros ruht im Wurzelkern. Es wartet auf dich. Und danach … wartet die Welt.','Aldric');
    await say('Du erhältst 10.000 Æ.');G.team.forEach(healMon);
-   await regionEnd();G.lastHeal={map:'ligaLobby',x:6,y:8};await tpTo('ligaLobby',6,8,'down');saveGame&&saveGame(true);await afterBattle('win')},
+   await regionEnd();G.lastHeal={map:'ligaLobby',x:6,y:8};await tpTo('ligaLobby',6,8,'down');await afterBattle('win')},
 
  async verdarosWild(){
    await say('Der Wurzelkern pulsiert. Verdaros erhebt sich aus dem Licht und sieht dich an. Es will deine Stärke prüfen!');
@@ -4166,7 +4169,7 @@ MAPS.route4.name='Route 4 – Kristallschlucht';MAPS.regenpfad.name='Route 5 –
  so.warp(0,12,1,2,'radweg15',68,0,'left');so.warps.slice(-1)[0].keepY=5-12;
  gl.sign(31,12,'Osten: Talradweg nach Lianenheim');li.sign(3,10,'Westen: Talradweg · Osten: Brückenradweg');so.sign(2,11,'Westen: Brückenradweg nach Lianenheim');
 })();
-function frame(t){requestAnimationFrame(frame);if(!lastT)lastT=t;acc+=Math.min(250,t-lastT);lastT=t;
+function frame(t){if(pendingSave&&!scriptRunning&&!B&&G&&G.team.length&&!(typeof LAYERS!=='undefined'&&LAYERS.length)){pendingSave=null;if(saveGame())world.banner={t:'Spielstand automatisch gespeichert',until:performance.now()+2200}}requestAnimationFrame(frame);if(!lastT)lastT=t;acc+=Math.min(250,t-lastT);lastT=t;
   let n=0;while(acc>=STEP-1&&n<5){acc-=STEP;n++;try{frameInner()}catch(e){console.error(e)}}if(n>=5)acc=0}
 function frameInner(){pollPad();
   updateFade();
@@ -4181,7 +4184,7 @@ function frameInner(){pollPad();
 async function boot(){fit();bindTouch();OBJ=ATLAS.objects;OBJ.shipAurora=[0,0,112,64];TIDX=ATLAS.tiles;CHARS=ATLAS.chars;await loadImages();
   document.getElementById('load').style.display='none';
   addEventListener('beforeunload',()=>{});
-  setInterval(()=>{if(G&&G.team.length&&!B)saveGame()},30000);
+  
   titleScreen();requestAnimationFrame(frame)}
 boot();
 
@@ -4675,7 +4678,7 @@ Object.assign(SCRIPTS,{
    await say('Du bist jetzt Champion von Solvaris, '+G.name+'. Als erster Trainer überhaupt in zwei Regionen.',who);
    await say('Über Zenit hängt die Prismabrücke. Vane wartet dort oben – und mit ihm das Himmelsreich Utopia.',who);
    await say('Du erhältst 15.000 Æ.');G.team.forEach(healMon);
-   G.lastHeal={map:'solLigaLobby',x:6,y:8};await tpTo('solLigaLobby',6,8,'down');saveGame&&saveGame(true);await afterBattle('win')}
+   G.lastHeal={map:'solLigaLobby',x:6,y:8};await tpTo('solLigaLobby',6,8,'down');await afterBattle('win')}
 });
 // Kael in Helion und Zenit, Rhea auf Pyra
 MAPS.helion.npc({id:'solKael2',ch:'kael',x:17,y:22,dir:'down',cond:()=>badges2().length>=3&&!G.flags.solKael2,run:'solKael2'});
