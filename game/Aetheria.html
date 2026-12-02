@@ -2228,12 +2228,12 @@ async function startBattle(o){
 function sendOut(i){const m=G.team[i];B.mi=i;B.me=side(m);B.participants.add(m)}
 function tween(obj,key,to,ms){return new Promise(res=>{const from=obj[key],t0=performance.now();const iv=setInterval(()=>{const p=Math.min(1,(performance.now()-t0)/ms);const e=1-Math.pow(1-p,3);obj[key]=from+(to-from)*e;if(p>=1){clearInterval(iv);res()}},16)})}
 function throwBallFx(from,to,ms=520){return new Promise(res=>{B.ball={from,to,t0:performance.now(),ms};setTimeout(()=>{B.ball=null;Audio_.sfx('door');B.anims.push({kind:'burst',at:to,start:performance.now(),ms:420});res()},ms)})}
-async function foeSendOut(first){const tr=B.o.trainer,nm=monName(B.foe.m);B.anims=B.anims.filter(a=>!(a.who==='foe'&&a.kind==='hidden'));
+async function foeSendOut(first){if(B.me&&B.me.m)B.me.m.lm=0;const tr=B.o.trainer,nm=monName(B.foe.m);B.anims=B.anims.filter(a=>!(a.who==='foe'&&a.kind==='hidden'));
   if(!first){B.tr.x=420;await tween(B.tr,'x',0,380);const nx=(tr.next||[])[B.fi-1]||(B.fi===B.foes.length-1?'Mein letztes Animon! Gib alles, '+nm+'!':'Weiter geht\'s! Los, '+nm+'!');await bmsg(nx,0,tr.name)}
   const m=bmsg(tr.name+' schickt '+nm+' in den Kampf!',1100);
   await wait(250);const out=tween(B.tr,'x',420,420);await throwBallFx([760,120],[708,200]);
   B.showFoe=true;Audio_.sfx('ok');await banim('appear','foe',460);await out;await m}
-async function mySendOut(i){sendOut(i);B.meHidden=true;B.anims=B.anims.filter(a=>!(a.who==='me'&&a.kind==='hidden'));const nm=monName(B.me.m);
+async function mySendOut(i){sendOut(i);if(B.me&&B.me.m)B.me.m.lm=0;B.meHidden=true;B.anims=B.anims.filter(a=>!(a.who==='me'&&a.kind==='hidden'));const nm=monName(B.me.m);
   const m=bmsg(B.o.duel?G.name+' schickt '+nm+' in den Kampf!':(B.turn===0&&B.pl.x>-400?'Los, ':'Du schaffst das, ')+nm+'!',900);
   await wait(200);const fromX=B.pl.x>-400?250:40;const out=tween(B.pl,'x',-420,420);await throwBallFx([fromX,300],[252,330]);
   B.meHidden=false;Audio_.sfx('ok');await banim('appear','me',460);await out;await m}
