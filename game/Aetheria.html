@@ -1954,10 +1954,10 @@ function addItem(n,c=1){G.bag[n]=(G.bag[n]||0)+c}
 function useItemCount(n){G.bag[n]--;if(G.bag[n]<=0)delete G.bag[n]}
 
 // ---------- Hauptmenue
-function openMainMenu(){Audio_.sfx('sel');const entries=['Team','Bio-Scanner','Tasche','Siegel','Speichern','Optionen','Zurück'];let i=curMem()?(CUR.main||0):0;
+function openMainMenu(){Audio_.sfx('sel');const entries=['Team','Bio-Scanner','Tasche','Siegel','Speichern','Optionen','Zurück'];let i=0;
   const L={draw(){const x=W-290,y=24;panel(x,y,266,entries.length*50+30);entries.forEach((e,k)=>{const dis=(e==='Team'&&!G.team.length)||(e==='Bio-Scanner'&&!G.flags.scanner);txt(e,x+50,y+52+k*50,25,dis?'#6f8a8f':'#f4f1e8');if(k===i)cursor(x+22,y+44+k*50)});
       panel(24,H-86,360,62);txt(G.name+'  ·  '+G.money+' Æ  ·  Siegel '+G.badges.length,46,H-46,22,'#e6c46a')},
-    update(){if(nav('up'))i=(i+entries.length-1)%entries.length;if(nav('down'))i=(i+1)%entries.length;CUR.main=i;
+    update(){if(nav('up'))i=(i+entries.length-1)%entries.length;if(nav('down'))i=(i+1)%entries.length;
       if(take('b')||take('menu')){popLayer(L);return}
       if(take('a')){const e=entries[i];Audio_.sfx('ok');
         if(e==='Zurück')popLayer(L);
@@ -2042,8 +2042,10 @@ function openDex(){let i=0,top=0;const list=SPECIES;
 const POCKETS=[['item','Items'],['ball','Sphären'],['key','Schlüssel']];
 function pocketOf(it){return it.key?'key':it.ball?'ball':'item'}
 function bagList(filter,pocket){return Object.keys(G.bag).filter(n=>G.bag[n]>0&&ITEMS[n]&&(!pocket||pocketOf(ITEMS[n])===pocket)&&(!filter||filter(ITEMS[n])))}
-function openBag(inBattle,cb){let p=curMem()?(CUR.pocket||0):0,i=curMem()?(CUR.bag||0):0,top=0;
+function openBag(inBattle,cb){let p=0,i=0,top=0;
   const list=()=>bagList(null,POCKETS[p][0]);
+  // Cursor merken nur im Kampf und nur auf dem zuletzt benutzten Item
+  if(inBattle&&curMem()&&CUR.bUsed){p=CUR.bUsed.p;const k=list().indexOf(CUR.bUsed.n);if(k>=0)i=k;else p=0}
   const L={draw(){ctx.fillStyle='rgba(8,20,26,.94)';ctx.fillRect(0,0,W,H);txt('Tasche',40,52,30,'#7af2e6');
       POCKETS.forEach(([k,nm],j)=>{const x=180+j*140;ctx.fillStyle=j===p?'rgba(47,184,196,.55)':'rgba(255,255,255,.06)';rr(x,24,132,38,10);ctx.fill();txt(nm,x+66,50,j===p?18:16,j===p?'#f4f1e8':'#8fb0b0','center')});
       txt('◄ ► Fach wechseln',610,50,16,'#9fc');
@@ -2054,10 +2056,10 @@ function openBag(inBattle,cb){let p=curMem()?(CUR.pocket||0):0,i=curMem()?(CUR.b
       if(ls.length>9)txt((top>0?'▲ ':'')+(top+9<ls.length?'▼':''),290,512,16,'#9fc','center');
       panel(570,70,360,450);const it=ls[i];if(it){spr(ITEMS[it].icon,590,90,4);wrap(ITEMS[it].desc,320,20).forEach((l,k)=>txt(l,590,190+k*28,20,'#dfe','left',false))}
       if(G.repel>0)txt('Schutz aktiv: noch '+G.repel+' Schritte',590,500,17,'#7f7');if(it==='Jetonbox')txt('Jetons: '+(G.tokens||0),590,470,22,'#e6c46a')},
-    update(){if(nav('left')){p=(p+POCKETS.length-1)%POCKETS.length;i=0;top=0}if(nav('right')){p=(p+1)%POCKETS.length;i=0;top=0}CUR.pocket=p;
-      const ls=list();if(i>=ls.length)i=Math.max(0,ls.length-1);if(nav('down'))i=Math.min(ls.length-1,i+1);if(nav('up'))i=Math.max(0,i-1);CUR.bag=i;
+    update(){if(nav('left')){p=(p+POCKETS.length-1)%POCKETS.length;i=0;top=0}if(nav('right')){p=(p+1)%POCKETS.length;i=0;top=0}
+      const ls=list();if(i>=ls.length)i=Math.max(0,ls.length-1);if(nav('down'))i=Math.min(ls.length-1,i+1);if(nav('up'))i=Math.max(0,i-1);
       if(take('b')){popLayer(L);cb&&cb(null);return}
-      if(take('a')&&ls[i]){const n=ls[i],it=ITEMS[n];
+      if(take('a')&&ls[i]){const n=ls[i],it=ITEMS[n];if(inBattle)CUR.bUsed={p,n};
         if(it.ball){if(inBattle){popLayer(L);cb(n)}else runScriptFn(()=>say('Sphären kannst du nur im Kampf gegen wilde Animon einsetzen.'));return}
         if(it.repel){if(inBattle){runScriptFn(()=>say('Das kannst du im Kampf nicht benutzen.'));return}if(G.repel>0){runScriptFn(()=>say('Es wirkt noch ein Schutz.'));return}
           G.repel=it.repel;useItemCount(n);Audio_.sfx('ok');runScriptFn(()=>say(n+' wirkt jetzt '+it.repel+' Schritte lang.'));return}
@@ -2333,7 +2335,7 @@ async function battleTurn(){
   if(B.o.safari)return safariTurn();
   if(B.o.duel&&!B.duelPending){B.duelPending=1;Net.send({t:'ev',e:'need',snap:duelSnap()})}
   B.msg={text:'Was soll '+monName(B.me.m)+' tun?',ch:999,res:null};
-  const act=await battleMenu(['Kampf','Team','Tasche','Flucht'],2,{start:curMem()?(CUR.act||0):0});CUR.act=act;
+  const act=await battleMenu(['Kampf','Team','Tasche','Flucht'],2,{start:0});
   let myAction=null;
   if(act===0){
     while(true){const items=B.me.m.moves.map(x=>({n:x.n,pp:x.pp}));const canRes=!B.o.duel&&G.flags.shard&&B.me.res>=100&&B.me.resT===0;
@@ -3608,7 +3610,7 @@ async function duelGuest(oppTeam,oppName,oppLook){
     else if(ev.e==='end'){guestSnap(ev.snap);result=ev.result==='win'?'lose':ev.result==='lose'?'win':'abort'}}
   popLayer(L);B=null;world.lock--;return result}
 async function guestChoose(){while(true){B.msg={text:'Was soll '+monName(B.me.m)+' tun?',ch:999,res:null};
-    const act=await battleMenu(['Kampf','Team','Tasche','Flucht'],2,{start:curMem()?(CUR.act||0):0});CUR.act=act;
+    const act=await battleMenu(['Kampf','Team','Tasche','Flucht'],2,{start:0});
     if(act===0){const items=B.me.m.moves.map(x=>({n:x.n,pp:x.pp}));items.push({back:1});
       const st0=curMem()&&B.me.m.lm<B.me.m.moves.length?B.me.m.lm:0;const k=await battleMenu(items,2,{kind:'moves',cancel:items.length-1,start:st0});const it=items[k];if(it.back)continue;B.me.m.lm=k;
       if(!it.pp&&B.me.m.moves.every(x=>!x.pp))return {type:'move',n:'Verzweifler'};if(!it.pp){await bmsg('Keine AP mehr für diese Attacke!',800);continue}
