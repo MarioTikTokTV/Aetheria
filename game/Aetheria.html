@@ -320,7 +320,9 @@ function pollPad(){const gps=navigator.getGamepads?navigator.getGamepads():[];co
   const st={a:b(0),b:b(1)||b(2),menu:b(9)||b(3),run:b(2)||b(5),up:b(12)||ax[1]<-.5,down:b(13)||ax[1]>.5,left:b(14)||ax[0]<-.5,right:b(15)||ax[0]>.5};
   for(const k in st){if(st[k]&&!padPrev[k])pressed[k]=true;if(st[k])held[k]=true;else if(padPrev[k])held[k]=false}
   padPrev=st;}
-function take(k){if(pressed[k]){pressed[k]=false;return true}return false}
+// Eingabesperre: Nach jeder neuen Textbox/Auswahl zählen A und B erst nach 0,5 s (kein versehentliches Wegdrücken)
+let inputGuard=0;const GUARD_MS=500;function guardInput(){inputGuard=performance.now()+GUARD_MS}function guarded(){return performance.now()<inputGuard}
+function take(k){if(pressed[k]){pressed[k]=false;if((k==='a'||k==='b')&&guarded())return false;return true}return false}
 function clearPressed(){for(const k in pressed)pressed[k]=false}
 // Tastenwiederholung fuer Menues
 const rep={};function nav(k){if(take(k)){rep[k]=performance.now()+320;return true}if(held[k]&&rep[k]&&performance.now()>rep[k]){rep[k]=performance.now()+90;return true}if(!held[k])rep[k]=0;return false}
@@ -1927,7 +1929,7 @@ let scriptRunning=0;
 function runScriptFn(fn){scriptRunning++;clearPressed();Promise.resolve().then(fn).catch(e=>console.error(e)).finally(()=>{scriptRunning--;clearPressed()})}
 function runScript(name,npc){const f=SCRIPTS[name];if(f)runScriptFn(()=>f(npc));}
 function wait(ms){return new Promise(r=>setTimeout(r,ms))}
-function pushLayer(l){LAYERS.push(l);clearPressed();return l}
+function pushLayer(l){LAYERS.push(l);clearPressed();guardInput();return l}
 function popLayer(l){const i=LAYERS.indexOf(l);if(i>=0)LAYERS.splice(i,1);clearPressed()}
 
 // ---- Optionen-Helfer
@@ -1940,7 +1942,7 @@ function say(text,speaker){text=String(text).replace(/\{name\}/g,G?G.name:'');re
   let p=0,ch=0;const L={draw(){const y=H-170;panel(30,y,W-60,150);if(speaker){panel(44,y-40,Math.max(140,speaker.length*14+40),46);txt(speaker,64,y-9,20,'#e6c46a')}
       let left=Math.floor(ch);pages[p].forEach((ln,i)=>{const s=ln.slice(0,Math.max(0,left));left-=ln.length;txt(s,64,y+48+i*38,26)});
       if(ch>=pages[p].join('').length&&Math.floor(performance.now()/300)%2)cursorDown(W-80,y+128)},
-    update(){const r=textRate();ch+=held.b||held.a?Math.max(2.2,r*2):r;const full=pages[p].join('').length;if(take('a')||take('b')){if(ch<full)ch=full;else{p++;ch=0;Audio_.sfx('sel');if(p>=pages.length){popLayer(L);res()}}}}};pushLayer(L)})}
+    update(){const r=textRate();ch+=(held.b||held.a)&&!guarded()?Math.max(2.2,r*2):r;const full=pages[p].join('').length;if(take('a')||take('b')){if(ch<full)ch=full;else{p++;ch=0;Audio_.sfx('sel');if(p>=pages.length){popLayer(L);res()}}}}};pushLayer(L)})}
 function cursorDown(x,y){ctx.fillStyle='#7af2e6';ctx.beginPath();ctx.moveTo(x-9,y-6);ctx.lineTo(x+9,y-6);ctx.lineTo(x,y+5);ctx.fill()}
 function ask(text,opts,speaker,cancel=-1){return say(text,speaker).then(()=>choose(opts,cancel))}
 function choose(opts,cancel=-1,x,y){return new Promise(res=>{let i=0;const w=Math.max(200,...opts.map(o=>o.length*15+70)),h=opts.length*44+28;x=x??W-w-40;y=y??H-180-h;
@@ -2188,7 +2190,7 @@ function side(m){return {m,st:[0,0,0,0,0,0],res:0,resT:0,flinch:false,shown:m.hp
 function stat(s,k){const m=s.m;let v=m.stats[k]*STAGE_MUL[6+s.st[k]];if(s.resT>0)v*=(s===B.me&&G.flags.sync)?1.35:1.25;if(k===5&&m.status==='par')v*=.5;return v}
 function mainMove(m){let best=null,bv=-1;const ty=SP[m.sp].types;m.moves.forEach(x=>{const d=MV[x.n];const v=d.pow*(ty.includes(d.type)?1.5:1);if(d.cat!=='X'&&x.n!=='Verzweifler'&&v>bv){bv=v;best=x.n}});return best}
 
-function bmsg(text,auto,speaker){if(B&&B.o.duel&&!B.o.guest)Net.send({t:'ev',e:'msg',text,auto,snap:duelSnap()});return new Promise(res=>{B.msg={text,ch:0,res,speaker,auto:auto?performance.now()+auto*autoMul():0}})}
+function bmsg(text,auto,speaker){if(B&&B.o.duel&&!B.o.guest)Net.send({t:'ev',e:'msg',text,auto,snap:duelSnap()});return new Promise(res=>{if(!auto)guardInput();B.msg={text,ch:0,res,speaker,auto:auto?performance.now()+auto*autoMul():0}})}
 function banim(kind,who,ms=420){if(B&&B.o.duel&&!B.o.guest&&kind!=='hidden')Net.send({t:'ev',e:'anim',kind,who,ms,snap:duelSnap()});if(!opt('anim',true)&&(kind==='lunge'||kind==='hit'||kind==='resfx'))ms=Math.min(ms,80);return new Promise(res=>{B.anims.push({kind,who,t:0,ms,start:performance.now(),res})})}
 async function tweenHP(s){if(B&&B.o.duel&&!B.o.guest)Net.send({t:'ev',e:'hp',snap:duelSnap()});const target=s.m.hp;while(Math.abs(s.shown-target)>.5){s.shown+=(target-s.shown)*.18+(target>s.shown?.3:-.3);if((target-s.shown)*(target>s.shown?1:-1)<0)s.shown=target;await wait(16)}s.shown=target}
 
@@ -2299,7 +2301,7 @@ function teamBalls(list,fi,x,y,right){const n=Math.max(list.length,right?6:list.
 function effLabel(f){return f===0?['keine Wirkung','#f88']:f>=4?['sehr effektiv ×4','#7f7']:f>1?['sehr effektiv','#7f7']:f<=.25?['kaum effektiv ×¼','#fb8']:f<1?['nicht sehr effektiv','#fb8']:['normal','#cde']}
 
 // ---- Menues im Kampf
-function battleMenu(items,cols,opts={}){return new Promise(res=>{B.menu={items,cols,i:opts.start||0,res,kind:opts.kind,cancel:opts.cancel}})}
+function battleMenu(items,cols,opts={}){return new Promise(res=>{guardInput();B.menu={items,cols,i:opts.start||0,res,kind:opts.kind,cancel:opts.cancel}})}
 function drawBattleMenu(){const mn=B.menu;if(mn.kind==='moves'){const x=10,y=H-136;panel(x,y-150,W-20,150+126,1);
     const m=B.me.m,mm=B.me.resT>0?mainMove(m):null;
     mn.items.forEach((it,k)=>{const cx=x+30+(k%2)*450,cy=y-120+Math.floor(k/2)*66;
@@ -2318,7 +2320,7 @@ function drawBattleMenu(){const mn=B.menu;if(mn.kind==='moves'){const x=10,y=H-1
 function updateBattle(){const b=B;if(!b)return;const now=performance.now();
   const fin=[];b.anims=b.anims.filter(a=>{if(now-a.start>=a.ms&&a.kind!=='hidden'){fin.push(a);return false}return true});
   for(const a of fin){if(a.kind==='faint'||a.kind==='leave')b.anims.push({kind:'hidden',who:a.who,start:0,ms:1e9});a.res&&a.res()}
-  if(b.msg){const m=b.msg;const full=m.text.length;if(m.ch<full){const r=textRate()*1.27;m.ch+=held.a||held.b?Math.max(3,r*2):r}
+  if(b.msg){const m=b.msg;const full=m.text.length;if(m.ch<full){const r=textRate()*1.27;m.ch+=(held.a||held.b)&&!guarded()?Math.max(3,r*2):r}
     if(!b.menu){if(m.auto&&m.ch>=full&&now>m.auto){const r=m.res;m.res=null;r&&r();if(B&&B.msg===m)B.msg=null}
       else if(take('a')||take('b')){if(m.ch<full)m.ch=full;else if(!m.auto||true){const r=m.res;m.res=null;if(B.msg===m)B.msg=null;Audio_.sfx('sel');r&&r()}}}}
   if(b.menu){const mn=b.menu,n=mn.items.length,c=mn.cols;
