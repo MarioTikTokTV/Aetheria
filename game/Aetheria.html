@@ -354,7 +354,8 @@ function bar(x,y,w,h,frac,col,bg='#20303a'){ctx.fillStyle=bg;rr(x,y,w,h,h/2);ctx
 function hpCol(f){return f>.5?'#5fd36a':f>.2?'#f2c832':'#e8503a'}
 let _rageIc=null;function rageIcon(){if(_rageIc)return _rageIc;const r=OBJ.itSphere,c=document.createElement('canvas');c.width=r[2];c.height=r[3];const g=c.getContext('2d');g.drawImage(IMG.objects,r[0],r[1],r[2],r[3],0,0,r[2],r[3]);
   try{const d=g.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const l=(p[i]+p[i+1]+p[i+2])/3;p[i]=Math.min(255,l*1.35+40);p[i+1]=l*.32;p[i+2]=l*.28}g.putImageData(d,0,0)}catch(e){}return _rageIc=c}
-function spr(name,x,y,s=SC){if(name.startsWith('stairsD_')||name.startsWith('stairsU_')){const c=stairSprite(name[6],name.slice(8));ctx.imageSmoothingEnabled=false;ctx.drawImage(c,Math.round(x),Math.round(y),16*s,16*s);return}if(name==='itCapsule'){const c=rageIcon();ctx.drawImage(c,Math.round(x),Math.round(y),c.width*s,c.height*s);return}const r=OBJ[name];if(!r)return;ctx.drawImage(IMG.objects,r[0],r[1],r[2],r[3],Math.round(x),Math.round(y),r[2]*s,r[3]*s)}
+function shipSprite(){return ptile('shipAurora',(g,w,h)=>{const P=(x,y,c,ww=1,hh=1)=>{g.fillStyle=c;g.fillRect(x,y,ww,hh)};  P(18,4,'#3a2a1c',2,36);P(20,5,'#d8443a',8,3);P(20,8,'#b8322a',5,2);  P(51,4,'#1b2733',12,16);P(52,5,'#c8383a',10,14);P(52,5,'#22262c',10,4);P(52,12,'#f2f2f2',10,2);  P(69,10,'#1b2733',24,12);P(70,11,'#eef2f5',22,10);for(let i=0;i<4;i++)P(72+i*5,13,'#3b7bb8',4,4);P(68,9,'#5a6470',26,2);  P(29,20,'#1b2733',66,20);P(30,21,'#f4f6f8',64,18);P(30,21,'#d5dde4',64,2);  for(let i=0;i<8;i++){P(33+i*8,25,'#2f6aa3',5,5);P(33+i*8,25,'#7fb6e6',2,2)}  P(30,33,'#c9d2da',64,1);  P(4,38,'#8a5a32',104,3);P(4,37,'#1b2733',104,1);for(let x=6;x<106;x+=6)P(x,33,'#9aa6b2',1,4);P(4,33,'#9aa6b2',104,1);  for(let y=41;y<64;y++){const t=(y-41)/22;const x0=Math.round(10*t*t+ (y<48?(48-y)*.9:0));const x1=111-Math.round(4*t);    const col=y<51?'#f2f5f7':y<56?'#2c5d8a':'#7a2a2a';P(x0,y,col,x1-x0+1,1);P(x0,y,'#1b2733',1,1);P(x1,y,'#1b2733',1,1)}  P(6,41,'#1b2733',106,1);  for(let i=0;i<10;i++){const x=16+i*9;P(x,44,'#1b2733',4,4);P(x+1,45,'#7fb6e6',2,2)}  P(92,52,'#e8d27a',14,2);  P(49,48,'#2a1c10',14,16);P(50,48,'#a0703e',12,16);for(let y=50;y<64;y+=3)P(50,y,'#7a5228',12,1);P(49,46,'#c9c9c9',1,18);P(62,46,'#c9c9c9',1,18)},112,64)}
+function spr(name,x,y,s=SC){if(name==='shipAurora'){const c=shipSprite();ctx.imageSmoothingEnabled=false;ctx.drawImage(c,Math.round(x),Math.round(y),c.width*s,c.height*s);return}if(name.startsWith('stairsD_')||name.startsWith('stairsU_')){const c=stairSprite(name[6],name.slice(8));ctx.imageSmoothingEnabled=false;ctx.drawImage(c,Math.round(x),Math.round(y),16*s,16*s);return}if(name==='itCapsule'){const c=rageIcon();ctx.drawImage(c,Math.round(x),Math.round(y),c.width*s,c.height*s);return}const r=OBJ[name];if(!r)return;ctx.drawImage(IMG.objects,r[0],r[1],r[2],r[3],Math.round(x),Math.round(y),r[2]*s,r[3]*s)}
 function tile(idx,x,y){const sx=(idx%16)*16,sy=Math.floor(idx/16)*16;ctx.drawImage(IMG.tiles,sx,sy,16,16,Math.round(x),Math.round(y),TS,TS)}
 function monImg(sp,x,y,size,flip=false,alpha=1,sil=false,back=false){const im=(back&&IMG['monb_'+sp.img])||IMG['mon_'+sp.img];if(!im)return;ctx.save();ctx.imageSmoothingEnabled=true;ctx.globalAlpha=alpha;if(sil)ctx.filter='brightness(0)';
   if(flip){ctx.translate(x+size,y);ctx.scale(-1,1);ctx.drawImage(im,0,0,size,size)}else ctx.drawImage(im,x,y,size,size);ctx.restore();ctx.imageSmoothingEnabled=false}
@@ -743,11 +744,11 @@ mkHouse('glutH2','Schmiede',['glutstein',11,20],{id:'gh2',ch:'monk',text:'Ignis 
  m.bld('houseCoral',11,18,['coralH1',4,5]).bld('houseCoral2',24,18,['coralH2',4,5]);
  m.obj('lighthouse',27,8,3,2,0,5);
  m.obj('caveEntrance',32,8,3,3);
- m.warp(26,5,1,1,'aurora1',8,8,'up');m.sign(25,7,'MS Aurora\nKapitän Brandt · Fähre nach Perlinsel und Nordkap');
+ m.warp(26,5,1,1,'aurora1',8,8,'up');m.objs.push({s:'shipAurora',x:23,y:1,deco:1});m.sign(25,7,'MS Aurora\nKapitän Brandt · Fähre nach Perlinsel und Nordkap');
  m.npc({id:'ferryCoral',ch:'sailor',x:28,y:6,dir:'down',cond:()=>G.flags.shipDone,run:'ferry'});
  m.warp(0,0,30,1,'korallenmeer',0,38,'up',0);m.warps.push({x:33,y:10,door:1,to:'route4',tx:13,ty:27,dir:'up'});
  [[3,7],[8,7],[14,24],[20,24],[2,19],[28,24]].forEach(([x,y])=>m.tree(x,y,'A'));
- m.put(24,6,'q').put(25,6,'q').put(28,6,'q').put(14,13,'L').put(18,17,'L').put(27,14,'L');
+ m.put(23,6,'q').put(25,6,'q').put(29,6,'q').put(14,13,'L').put(18,17,'L').put(27,14,'L');
  m.sign(18,25,'Hafenstadt Coralia\nWo das Meer durch Glas leuchtet').sign(21,13,'Arena von Coralia\nLeiterin: Marina – Typ: rein Wasser');
  m.npc({id:'co_1',ch:'sailor',x:9,y:16,wander:1,text:'Seit Syndikat Null hier Schiffe belädt, sind die Gezeiten völlig durcheinander.'});
  m.npc({id:'co_2',ch:'swimmer',x:26,y:16,wander:1,text:'Die Höhle auf der Insel im Osten führt zur Kristallschlucht. Ohne Surfen kommst du da nicht hin.'});
@@ -1382,11 +1383,11 @@ mkHouse('lianH2','Haus der Kräuterfrau',['lianenheim',24,18],{id:'lh2',ch:'hexe
  m.npc({id:'tr_bk2',ch:'grunt',x:10,y:3,dir:'left',sight:3,trainer:{name:'Syndikat-Technikerin',team:[['Zapfli',29],['Ampereon',30]],money:1020,intro:['Die Sturmmaschine braucht Strom. Viel Strom. Meinen Strom!'],next:['Ampereon, Überspannung!'],post:'Kass hat die Maschine allein gebaut. Er ist … speziell.'}});
 })();
 (()=>{const m=interior('bunker2',16,12,'sand2','Dünenbunker – Sturmkammer','city');m.wall='rock';
- m.obj('drill',7,1,2,3).obj('machine',2,1,2,2).obj('machine',12,1,2,2).obj('pipe',4,4,2,1).obj('pipe',10,4,2,1);
+ m.obj('drill',7,0,3,4,0,1).obj('machine',2,1,2,2).obj('machine',12,1,2,2).obj('pipe',4,4,2,1).obj('pipe',10,4,2,1);
  m.fill(3,6,10,1,'O').put(7,6,'_').put(8,6,'_');
  m.deco('stairs',1,10);m.warp(1,10,1,1,'bunker1',11,4,'down');
  m.npc({id:'tr_bk3',ch:'grunt',x:7,y:8,dir:'down',sight:2,trainer:{name:'Syndikat-Rüpel',team:[['Glutechse',30],['Nachtflügel',30]],money:1040,intro:['Nur über meine Leiche! … Bildlich gesprochen!'],next:['Nachtflügel, Sturzflug!'],post:'Na schön. Viel Spaß mit Kass.'}});
- m.npc({id:'kass',ch:'punk',x:8,y:4,dir:'down',run:'kass'});
+ m.npc({id:'kass',ch:'punk',x:8,y:5,dir:'down',run:'kass'});
 })();
 
 // ---------------- OASE SONNENRAST (Stadt ohne Arena: Casino, Safari-Zone) ----------------
@@ -1414,16 +1415,16 @@ mkHouse('sonneH2','Haus der Wahrsagerin',['sonnenrast',31,21],{id:'sh_2',ch:'hex
 
 // ---------------- CASINO „GOLDENE DÜNE“ ----------------
 (()=>{const m=interior('casino',17,15,'volt','Casino „Goldene Düne“','city');
- for(let y=3;y<=9;y+=3)for(let x=1;x<=4;x++)m.obj('machine',x*1,y,1,1);
- for(let y=3;y<=9;y+=3)for(let x=12;x<=15;x++)m.obj('machine',x,y,1,1);
- m.obj('table',7,5,3,2);m.obj('table',7,9,3,2);m.obj('counterShop',2,12,2,1,0,0).obj('counterShop',13,12,2,1,0,0);
+ for(let y=3;y<=9;y+=3)for(let x=1;x<=4;x++)m.obj('machine',x*1,y,1,2);
+ for(let y=3;y<=9;y+=3)for(let x=12;x<=15;x++)m.obj('machine',x,y,1,2);for(let y=3;y<=9;y+=3)m.put(5,y,'X').put(5,y+1,'X').put(16,y,'X').put(16,y+1,'X');
+ m.obj('table',7,5,2,2);m.obj('table',7,9,2,2);m.obj('counterShop',2,11,2,1,0,1).obj('counterShop',13,11,2,1,0,1);
  m.obj('plantBig',0,12,1,2).obj('plantBig',16,12,1,2);m.put(8,1,'v');
  m.warp(8,14,1,1,'sonnenrast',26,10,'down').put(8,14,'M');
- m.npc({id:'cas_tok',ch:'clerk',x:2,y:11,dir:'down',run:'casinoTokens'});
- m.npc({id:'cas_prize',ch:'clerk',x:14,y:11,dir:'down',run:'casinoPrizes'});
- m.npc({id:'cas_rou',ch:'grunt',x:8,y:4,dir:'down',run:'roulette'});
- m.npc({id:'cas_rou2',ch:'grunt',x:8,y:8,dir:'down',run:'roulette'});
- m.npc({id:'cas_g1',ch:'npcM',x:5,y:7,dir:'left',text:'Dreimal die Sieben … einmal im Leben. Heute nicht.'});
+ m.npc({id:'cas_tok',ch:'clerk',x:2,y:11,dir:'down',over:1,run:'casinoTokens'});
+ m.npc({id:'cas_prize',ch:'clerk',x:14,y:11,dir:'down',over:1,run:'casinoPrizes'});
+ m.npc({id:'cas_rou',ch:'grunt',x:8,y:4,dir:'down',over:1,run:'roulette'});
+ m.npc({id:'cas_rou2',ch:'grunt',x:8,y:8,dir:'down',over:1,run:'roulette'});
+ m.npc({id:'cas_g1',ch:'npcM',x:6,y:7,dir:'left',text:'Dreimal die Sieben … einmal im Leben. Heute nicht.'});
  m.npc({id:'cas_g2',ch:'punk',x:11,y:7,dir:'right',text:'Beim Roulette setze ich immer auf Rot. Immer. Und verliere trotzdem.'});
  m.npc({id:'cas_guard',ch:'grunt',x:8,y:2,dir:'down',cond:()=>!G.flags.tresorOpen,run:'casinoGuard'});
  m.warps.push({x:8,y:1,door:1,to:'tresor1',tx:7,ty:10,dir:'up',cond:()=>G.flags.tresorOpen,msg:'Ein großes Plakat: „Glück ist eine Entscheidung!“ Dahinter ist ein Schlüsselloch.'});
@@ -1449,7 +1450,7 @@ mkHouse('sonneH2','Haus der Wahrsagerin',['sonnenrast',31,21],{id:'sh_2',ch:'hex
 
 // ---------------- SAFARI-ZONE ----------------
 (()=>{const m=interior('safariGate',12,8,'lab','Safari-Zone – Eingang','route');
- m.obj('counterShop',1,2,3,1,0,1).obj('plantBig',0,5,1,2).obj('plantBig',11,4,1,2).obj('bookshelf',9,0,2,2);
+ m.obj('counterShop',1,2,2,1,0,1).obj('plantBig',0,5,1,2).obj('plantBig',11,4,1,2).obj('bookshelf',9,0,2,2);
  m.warp(5,7,2,1,'sonnenrast',32,15,'down').put(5,7,'M').put(6,7,'M');
  m.deco('doorG',6,1);doorTo(m,6,1,'safari1',14,22,{cond:()=>G.flags.safariOn,msg:'Bitte melde dich zuerst am Schalter an.'});
  m.npc({id:'safariDesk',ch:'clerk',x:2,y:2,dir:'down',run:'safariDesk',over:1});
@@ -1483,7 +1484,7 @@ const SAFARI_ENC={};
 
 // ---------------- MS AURORA (Schiff im Hafen von Coralia) ----------------
 (()=>{const m=interior('aurora1',18,10,'home','MS Aurora – Oberdeck','harbor');
- m.fill(0,2,18,8,'D');m.obj('crate',1,3,1,1).obj('crate',2,3,1,1).obj('crate',15,7,1,1).obj('lamp',8,2,1,1);
+ m.fill(0,2,18,8,'D');m.obj('crate',1,3,1,1).obj('crate',2,3,1,1).obj('crate',15,7,1,1).obj('lamp',8,2,1,1,0,1);
  m.warp(8,9,2,1,'coralia',26,7,'down').put(8,9,'M').put(9,9,'M');
  m.deco('stairs',16,3);m.warp(16,3,1,1,'aurora2',1,6,'down');
  m.npc({id:'kapitaen',ch:'sailor',x:5,y:5,dir:'down',run:'kapitaen'});
@@ -2456,7 +2457,7 @@ async function startBattle(o){
 function sendOut(i){const m=G.team[i];B.mi=i;B.me=side(m);B.participants.add(m)}
 function tween(obj,key,to,ms){return new Promise(res=>{const from=obj[key],t0=performance.now();const iv=setInterval(()=>{const p=Math.min(1,(performance.now()-t0)/ms);const e=1-Math.pow(1-p,3);obj[key]=from+(to-from)*e;if(p>=1){clearInterval(iv);res()}},16)})}
 function throwBallFx(from,to,ms=520){return new Promise(res=>{B.ball={from,to,t0:performance.now(),ms};setTimeout(()=>{B.ball=null;Audio_.sfx('door');B.anims.push({kind:'burst',at:to,start:performance.now(),ms:420});res()},ms)})}
-async function foeSendOut(first){if(B.me&&B.me.m)B.me.m.lm=0;const tr=B.o.trainer,nm=monName(B.foe.m);B.anims=B.anims.filter(a=>!(a.who==='foe'&&a.kind==='hidden'));
+async function foeSendOut(first){const tr=B.o.trainer,nm=monName(B.foe.m);B.anims=B.anims.filter(a=>!(a.who==='foe'&&a.kind==='hidden'));
   if(!first){B.tr.x=420;await tween(B.tr,'x',0,380);const nx=(tr.next||[])[B.fi-1]||(B.fi===B.foes.length-1?'Mein letztes Animon! Gib alles, '+nm+'!':'Weiter geht\'s! Los, '+nm+'!');await bmsg(nx,0,tr.name)}
   const m=bmsg(tr.name+' schickt '+nm+' in den Kampf!',1100);
   await wait(250);const out=tween(B.tr,'x',420,420);await throwBallFx([760,120],[708,200]);
@@ -4006,7 +4007,7 @@ function frameInner(){pollPad();
   if(!(base&&(base.full||base.battle))){if(world.map)drawWorld();else{ctx.fillStyle='#0b1a20';ctx.fillRect(0,0,W,H)}start=0}
   for(let i=start;i<LAYERS.length;i++)LAYERS[i].draw();
   if(world.fade>0){ctx.fillStyle=`rgba(6,12,16,${world.fade})`;ctx.fillRect(0,0,W,H)}}
-async function boot(){fit();bindTouch();OBJ=ATLAS.objects;TIDX=ATLAS.tiles;CHARS=ATLAS.chars;await loadImages();
+async function boot(){fit();bindTouch();OBJ=ATLAS.objects;OBJ.shipAurora=[0,0,112,64];TIDX=ATLAS.tiles;CHARS=ATLAS.chars;await loadImages();
   document.getElementById('load').style.display='none';
   addEventListener('beforeunload',()=>{});
   setInterval(()=>{if(G&&G.team.length&&!B)saveGame()},30000);
