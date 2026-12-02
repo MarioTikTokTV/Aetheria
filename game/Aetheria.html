@@ -1974,12 +1974,13 @@ function monCard(m,x,y,w,sel,h=74){panel(x,y,w,h,.9);if(sel){ctx.strokeStyle='#e
   const f=m.hp/m.stats[0];bar(x+86,y+42,w-200,14,f,hpCol(f));txt(m.hp+'/'+m.stats[0],x+w-18,y+56,17,'#cfe9e6','right');
   if(m.status){ctx.fillStyle=STATUS_COL[m.status];rr(x+86,y+60,46,16,5);ctx.fill();txt(STATUS_NAME[m.status],x+109,y+73,13,'#fff','center')}}
 function openTeam(mode='view',cb,start=0){let i=Math.max(0,start),swap=-1;
-  const L={draw(){ctx.fillStyle='rgba(8,20,26,.92)';ctx.fillRect(0,0,W,H);txt(mode==='pick'?'Wähle ein Animon':'Team',40,52,30,'#7af2e6');
+  const L={draw(){ctx.fillStyle='rgba(8,20,26,.92)';ctx.fillRect(0,0,W,H);txt(mode==='pick'||mode==='battle'?'Wähle ein Animon':'Team',40,52,30,'#7af2e6');
       G.team.forEach((m,k)=>monCard(m,40+(k%2)*450,80+Math.floor(k/2)*96,430,k===i||k===swap,86));
-      txt(swap>=0?'Mit welchem Platz tauschen?':'A: Details  ·  B: Zurück',40,H-26,20,'#9fc')},
+      txt(swap>=0?'Mit welchem Platz tauschen?':mode==='battle'?'A: Bericht / Tausch  ·  B: Zurück':'A: Details  ·  B: Zurück',40,H-26,20,'#9fc')},
     update(){const n=G.team.length;if(nav('down'))i=(i+2)%n;if(nav('up'))i=(i+n-2)%n;if(nav('right')||nav('left'))i=i^1;if(i>=n)i=n-1;
       if(take('b')){if(swap>=0)swap=-1;else{popLayer(L);cb&&cb(-1)}return}
       if(take('a')){if(mode==='pick'){popLayer(L);cb(i);return}
+        if(mode==='battle'){const k=i;choose(['Bericht','Tausch','Abbrechen'],2,W-330,H-220).then(c=>{if(c===0)openSummary(G.team[k]);else if(c===1){popLayer(L);cb(k)}});return}
         if(swap>=0){const t=G.team[i];G.team[i]=G.team[swap];G.team[swap]=t;swap=-1;Audio_.sfx('ok');return}
         choose(['Details','Position tauschen','Zurück'],2,W-330,H-220).then(c=>{if(c===0)openSummary(G.team[i]);if(c===1)swap=i})}}};pushLayer(L)}
 function moveDesc(d){const out=[];const pct={brn:'zu verbrennen',psn:'zu vergiften',par:'zu paralysieren',slp:'einzuschläfern'};
@@ -2431,7 +2432,7 @@ async function stage(s,k,v){const i=SKEY[k];const old=s.st[i];s.st[i]=Math.max(-
   if(old===s.st[i]){await bmsg(nm+' von '+monName(s.m)+' kann sich nicht weiter verändern.',700);return}
   await bmsg(nm+' von '+monName(s.m)+(v>1?' steigt stark!':v>0?' steigt!':v<-1?' sinkt stark!':' sinkt!'),700)}
 async function withdraw(){if(B.me)undoTransform(B.me.m);await bmsg(B.o.duel?G.name+' ruft '+monName(B.me.m)+' zurück!':monName(B.me.m)+', komm zurück!',500);await banim('leave','me',300)}
-function pickTeam(forced){return new Promise(res=>{openTeam('pick',k=>{if(k<0){if(forced)return pickTeam(true).then(res);return res(-1)}if(G.team[k].hp<=0){runScriptFn(()=>say(monName(G.team[k])+' ist kampfunfähig.'));if(forced)return pickTeam(true).then(res);return res(-1)}res(k)},forced?Math.max(0,G.team.findIndex(m=>m.hp>0)):0)})}
+function pickTeam(forced){return new Promise(res=>{openTeam('battle',k=>{if(k<0){if(forced)return pickTeam(true).then(res);return res(-1)}if(!forced&&B&&k===B.mi){runScriptFn(()=>say(monName(G.team[k])+' kämpft bereits!'));return pickTeam(false).then(res)}if(G.team[k].hp<=0){runScriptFn(()=>say(monName(G.team[k])+' ist kampfunfähig.'));if(forced)return pickTeam(true).then(res);return res(-1)}res(k)},forced?Math.max(0,G.team.findIndex(m=>m.hp>0)):0)})}
 async function checkFaints(){
   if(B.foe.m.hp<=0){Audio_.sfx('faint');await banim('faint','foe',600);B.anims.push({kind:'hidden',who:'foe',start:0,ms:1e9});
     if(B.o.duel){await bmsg(monName(B.foe.m)+' von '+B.o.trainer.name+' wurde besiegt!',900);if(!B.foes.some(m=>m.hp>0))return 'win';
