@@ -2166,16 +2166,40 @@ function openBox(){ensureBoxes();Audio_.sfx('door');let area='box',bi=0,i=0,held
   pushLayer(L)}
 
 // ---------- Laden
-function openShop(){return new Promise(res=>{const stock=['Resonanz-Sphäre','Trank','Gegengift','Para-Heiler','Feuerheiler','Aufwecker','Schutz','Supertrank','Wald-Sphäre'].concat(G.badges.length?['Mega-Sphäre']:[]).concat(G.badges.length>=2?['Beleber']:[]).concat(G.badges.length>=3?['Ultra-Sphäre','Hypertrank','Super-Schutz']:[]).concat(G.badges.length>=6?['Top-Trank','Top-Beleber']:[]);let i=0;
-  const L={draw(){ctx.fillStyle='rgba(8,20,26,.9)';ctx.fillRect(0,0,W,H);panel(40,40,560,460);txt(world.map.name||'Laden',70,88,28,'#7af2e6');
-      const top=Math.max(0,Math.min(i-4,stock.length-8));stock.slice(top,top+8).forEach((n,kk)=>{const k=kk+top;spr(ITEMS[n].icon,80,112+kk*48,2);txt(n,130,140+kk*48,23);txt(ITEMS[n].price+' Æ',570,140+kk*48,22,'#e6c46a','right');if(k===i)cursor(54,132+kk*48)});if(stock.length>8)txt((top>0?'▲ ':'')+(top+8<stock.length?'▼':''),320,492,18,'#9fc','center');
+function shopCat(it){return it.ball?0:it.cure&&!it.heal&&!it.revive?2:1}
+const SHOP_CATS=['Sphären','Verbrauchsgegenstände','Status-Items'];
+function openShop(){return new Promise(res=>{const raw=['Resonanz-Sphäre','Trank','Gegengift','Para-Heiler','Feuerheiler','Aufwecker','Schutz','Supertrank','Wald-Sphäre'].concat(G.badges.length?['Mega-Sphäre']:[]).concat(G.badges.length>=2?['Beleber']:[]).concat(G.badges.length>=3?['Ultra-Sphäre','Hypertrank','Super-Schutz']:[]).concat(G.badges.length>=6?['Top-Trank','Top-Beleber']:[]);
+  // nach Kategorie sortiert (Reihenfolge innerhalb bleibt), Zeilen mit Überschriften
+  const sub=it=>it.heal?0:it.revive?1:it.repel?2:3;
+  const stock=[0,1,2].flatMap(c=>raw.filter(n=>ITEMS[n]&&shopCat(ITEMS[n])===c).sort((a,b)=>sub(ITEMS[a])-sub(ITEMS[b])||ITEMS[a].price-ITEMS[b].price));
+  const rows=[];[0,1,2].forEach(c=>{const L=stock.filter(n=>shopCat(ITEMS[n])===c);if(L.length){rows.push({h:SHOP_CATS[c]});L.forEach(n=>rows.push({n}))}});
+  const sel=rows.map((r,k)=>r.n?k:-1).filter(k=>k>=0);let si=0,qty=null,busy=false;const VIS=8,RH=44;
+  const L={draw(){ctx.fillStyle='rgba(8,20,26,.9)';ctx.fillRect(0,0,W,H);panel(40,40,560,460);txt(world.map.name||'Laden',70,84,28,'#7af2e6');
+      const cur=sel[si];const top=Math.max(0,Math.min(cur-4,rows.length-VIS));
+      rows.slice(top,top+VIS).forEach((r,kk)=>{const k=kk+top,y=104+kk*RH;
+        if(r.h){ctx.fillStyle='rgba(47,184,196,.18)';rr(60,y+6,520,30,8);ctx.fill();txt(r.h,76,y+28,18,'#7af2e6');return}
+        spr(ITEMS[r.n].icon,80,y+2,2);txt(r.n,130,y+30,22);txt(ITEMS[r.n].price+' Æ',570,y+30,21,'#e6c46a','right');if(k===cur)cursor(54,y+22)});
+      if(rows.length>VIS)txt((top>0?'▲ ':'')+(top+VIS<rows.length?'▼':''),320,490,18,'#9fc','center');
+      const n=rows[cur].n;
       panel(620,40,300,140);txt('Geld',650,88,22,'#9fc');txt(G.money+' Æ',890,140,30,'#e6c46a','right');
-      panel(620,200,300,300);wrap(ITEMS[stock[i]].desc,260,20).forEach((l,k)=>txt(l,645,245+k*28,20,'#dfe','left',false));txt('Im Besitz: '+(G.bag[stock[i]]||0),645,470,20,'#9fc')},
-    update(){if(nav('down'))i=(i+1)%stock.length;if(nav('up'))i=(i+stock.length-1)%stock.length;if(take('b')){popLayer(L);res();return}
-      if(take('a')){const n=stock[i];runScriptFn(async()=>{const q=await choose(['1 Stück','5 Stück','10 Stück','Abbrechen'],3);if(q===3)return;const c=[1,5,10][q],cost=c*ITEMS[n].price;
-        if(G.money<cost){await say('Dafür reicht dein Geld leider nicht.','Verkäufer');return}G.money-=cost;addItem(n,c);Audio_.sfx('ok');
-        if(n==='Resonanz-Sphäre'&&c>=10){addItem('Mega-Sphäre',1);await say('Danke! Weil du so viele kaufst, gibt es eine Mega-Sphäre gratis dazu.','Verkäufer')}else await say('Vielen Dank!','Verkäufer')})}}};pushLayer(L)})}
-
+      panel(620,200,300,300);wrap(ITEMS[n].desc,260,20).forEach((l,k)=>txt(l,645,245+k*28,20,'#dfe','left',false));txt('Im Besitz: '+(G.bag[n]||0),645,470,20,'#9fc');
+      if(qty!==null){const pr=ITEMS[n].price;ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,H);panel(W/2-230,H/2-110,460,220);
+        txt(n,W/2,H/2-66,24,'#f4f1e8','center');txt('Anzahl',W/2-170,H/2-10,20,'#9fc');
+        ctx.fillStyle='rgba(47,184,196,.25)';rr(W/2-60,H/2-44,120,52,10);ctx.fill();txt('▲',W/2,H/2-50,14,'#7af2e6','center');txt('×'+qty,W/2,H/2-6,30,'#f4f1e8','center');txt('▼',W/2,H/2+22,14,'#7af2e6','center');
+        txt('Gesamt',W/2-170,H/2+54,20,'#9fc');txt(qty*pr+' Æ',W/2+190,H/2+54,24,qty*pr>G.money?'#f07a6a':'#e6c46a','right');
+        txt('▲▼ ±1 · ◄► ±10 · A: kaufen · B: zurück',W/2,H/2+96,16,'#9fc','center')}
+      else txt('A: Menge wählen · B: verlassen',40,526,16,'#9fc')},
+    update(){if(busy)return;const n=rows[sel[si]].n;
+      if(qty!==null){const pr=ITEMS[n].price,max=Math.max(1,Math.min(99,Math.floor(G.money/pr)));
+        if(nav('up'))qty=qty>=max?1:qty+1;if(nav('down'))qty=qty<=1?max:qty-1;if(nav('right'))qty=Math.min(max,qty+10);if(nav('left'))qty=Math.max(1,qty-10);
+        if(take('b')){qty=null;return}
+        if(take('a')){const c=qty,cost=c*pr;busy=true;runScriptFn(async()=>{
+            if(G.money<cost){await say('Dafür reicht dein Geld leider nicht.','Verkäufer');busy=false;return}
+            G.money-=cost;addItem(n,c);Audio_.sfx('ok');qty=null;
+            if(n==='Resonanz-Sphäre'&&c>=10){addItem('Mega-Sphäre',1);await say('Danke! Weil du so viele kaufst, gibt es eine Mega-Sphäre gratis dazu.','Verkäufer')}else await say('Vielen Dank! Du hast '+c+'× '+n+' gekauft.','Verkäufer');busy=false})}
+        return}
+      if(nav('down'))si=(si+1)%sel.length;if(nav('up'))si=(si+sel.length-1)%sel.length;if(take('b')){popLayer(L);res();return}
+      if(take('a')){if(G.money<ITEMS[n].price){runScriptFn(()=>say('Dafür reicht dein Geld leider nicht.','Verkäufer'));return}qty=1;Audio_.sfx('sel')}}};pushLayer(L)})}
 // ---------- Namenseingabe
 function nameEntry(def){return new Promise(res=>{const rows=['ABCDEFGHIJKLM','NOPQRSTUVWXYZ','abcdefghijklm','nopqrstuvwxyz','ÄÖÜäöüß-.  ←✓'];let name='',cx=0,cy=0;
   const L={draw(){ctx.fillStyle='#0b1a20';ctx.fillRect(0,0,W,H);txt('Wie heißt du?',W/2,80,32,'#7af2e6','center');panel(W/2-200,105,400,64);txt(name+(Math.floor(performance.now()/400)%2?'_':''),W/2,150,32,'#f4f1e8','center');
@@ -2446,13 +2470,13 @@ async function checkFaints(){
     await bmsg((B.o.trainer?'Das gegnerische ':'Das wilde ')+monName(B.foe.m)+' wurde besiegt!',900);
     undoTransform(B.foe.m);await giveBattleXP(B.foe.m);
     B.fi++;if(B.o.trainer&&B.fi<B.foes.length){B.participants=new Set(B.me&&B.me.m.hp>0?[B.me.m]:[]);const nextM=B.foes[B.fi];let swapTo=-1;
+      // Erst schickt der Trainer sein nächstes Animon in den Kampf, dann folgt die Tauschfrage
+      B.anims=B.anims.filter(a=>!(a.kind==='hidden'&&a.who==='foe'));B.showFoe=false;B.foe=side(nextM);G.dex[B.foe.m.sp]=G.dex[B.foe.m.sp]||1;await foeSendOut(false);
       if(opt('shift',true)&&B.me&&B.me.m.hp>0&&G.team.some((m,k)=>m.hp>0&&k!==B.mi)){
-        await bmsg(B.o.trainer.name+' wird als Nächstes '+monName(nextM)+' (Lv '+nextM.lv+') einsetzen.',1300);
         B.msg={text:'Möchtest du dein Animon tauschen?',ch:999,res:null};const c=await battleMenu(['Ja','Nein'],2,{cancel:1});B.msg=null;
         if(c===0){const k=await pickTeam(false);if(k>=0&&k!==B.mi&&G.team[k].hp>0)swapTo=k}
-        if(swapTo>=0){await withdraw();B.meHidden=true;B.anims=B.anims.filter(a=>!(a.who==='me'&&a.kind==='leave'))}}
-      B.anims=B.anims.filter(a=>!(a.kind==='hidden'&&(a.who==='foe'||swapTo<0)));B.showFoe=false;B.foe=side(nextM);G.dex[B.foe.m.sp]=G.dex[B.foe.m.sp]||1;await foeSendOut(false);
-      if(swapTo>=0){B.participants=new Set();B.anims=B.anims.filter(a=>!(a.who==='me'&&a.kind==='hidden'));await mySendOut(swapTo)}
+        if(swapTo>=0){await withdraw();B.meHidden=true;B.anims=B.anims.filter(a=>!(a.who==='me'&&a.kind==='leave'));
+          B.participants=new Set();B.anims=B.anims.filter(a=>!(a.who==='me'&&a.kind==='hidden'));await mySendOut(swapTo)}}
       return null}
     return 'win'}
   if(B.me.m.hp<=0){B.me.m.status=null;Audio_.sfx('faint');await banim('faint','me',600);B.anims.push({kind:'hidden',who:'me',start:0,ms:1e9});await bmsg(B.o.duel?monName(B.me.m)+' von '+G.name+' ist kampfunfähig!':monName(B.me.m)+' ist kampfunfähig!',900);
