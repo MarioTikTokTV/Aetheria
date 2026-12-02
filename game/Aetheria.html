@@ -2476,8 +2476,8 @@ async function tweenXP(s){const target=s.m.xp;const from=s.xpS;const t0=performa
   while(performance.now()-t0<ms){const p=(performance.now()-t0)/ms;s.xpS=from+(target-from)*p;await wait(16)}s.xpS=target}
 async function learnMove(m,n){if(m.moves.some(x=>x.n===n))return;if(m.moves.length<4){m.moves.push({n,pp:MV[n].pp});await bmsg(monName(m)+' hat '+n+' erlernt!',900);return}
   guardInput();await bmsg(monName(m)+' möchte '+n+' lernen, kennt aber schon vier Attacken.');
-  const k=await battleMenu(m.moves.map(x=>x.n).concat(['Nicht lernen']),2,{cancel:m.moves.length,guard:1});
-  if(k<m.moves.length){const old=m.moves[k].n;m.moves[k]={n,pp:MV[n].pp};await bmsg(monName(m)+' vergisst '+old+' und erlernt '+n+'!',1000)}else await bmsg(monName(m)+' hat '+n+' nicht erlernt.',800)}
+  const k=await moveLearnScreen(m,n);
+  if(k>=0&&k<m.moves.length){const old=m.moves[k].n;m.moves[k]={n,pp:MV[n].pp};await bmsg(monName(m)+' vergisst '+old+' und erlernt '+n+'!',1000)}else await bmsg(monName(m)+' hat '+n+' nicht erlernt.',800)}
 function drawThrow(fx){const p=Math.min(1,(performance.now()-fx.start)/600);const x=150+(708-150)*p,y=330-Math.sin(p*Math.PI)*260+(200-330)*p;
   const sh=fx.shake?Math.sin(performance.now()/60)*8:0;spr(ITEMS[fx.it].icon,(fx.land?708:x)-24+sh,(fx.land?210:y)-24,3)}
 async function throwBall(it){useItemCount(it);B.throwFx={it,start:performance.now()};await bmsg(G.name+' wirft eine '+it+'!',500);await wait(600);B.throwFx.land=1;
@@ -2668,10 +2668,40 @@ function chooseList(title,items,o={}){return new Promise(res=>{let i=0,top=0;con
       if(take('a')){Audio_.sfx('ok');popLayer(L);res(i)}else if(take('b')){popLayer(L);res(-1)}}};pushLayer(L)})}
 function moveInfo(n){const d=MV[n];return n+'\n'+d.type+' · '+catName(d)+(d.pow?' · Stärke '+d.pow:'')+' · Genauigkeit '+d.acc+' · AP '+d.pp+'\n\n'+moveDesc(d)}
 function pickTeamOver(){return new Promise(res=>openTeam('pick',k=>res(k)))}
+
+// ---------- Attacke lernen: Übersicht aller Attacken + neue Attacke, mit Rückfrage ----------
+// Rückgabe: Index der zu vergessenden Attacke (0-3) oder -1 = neue Attacke nicht erlernen
+function moveLearnScreen(m,n){return new Promise(res=>{const rows=m.moves.map(x=>({n:x.n,pp:x.pp,max:MV[x.n].pp})).concat([{n,pp:MV[n].pp,max:MV[n].pp,neu:1}]);
+  let i=rows.length-1,conf=null,ci=1;const x=36,y=92,w=470,rowH=62;
+  const catCol={Physisch:'#c0563a',Speziell:'#4a6fd0',Status:'#8a8f7a'};
+  const ask=k=>{conf=k;ci=1;guardInput();Audio_.sfx('sel')};
+  const L={draw(){ctx.fillStyle='rgba(8,20,26,.93)';ctx.fillRect(0,0,W,H);
+      txt(monName(m)+' möchte '+n+' erlernen',x,44,26,'#7af2e6');txt('Kennt schon vier Attacken. Welche soll vergessen werden?',x,74,18,'#9fc');
+      panel(x,y,w,rows.length*rowH+30);
+      rows.forEach((r,k)=>{const yy=y+14+k*rowH+(r.neu?14:0);const d=MV[r.n];
+        if(r.neu){ctx.fillStyle='rgba(230,196,106,.13)';rr(x+10,yy-4,w-20,rowH-4,10);ctx.fill();ctx.strokeStyle='#e6c46a';ctx.lineWidth=2;ctx.stroke()}
+        typeBadge(d.type,x+40,yy+8,86,26);txt(r.n,x+140,yy+30,22,'#f4f1e8');
+        txt(r.neu?'NEU':'AP '+r.pp+'/'+r.max,x+w-24,yy+30,18,r.neu?'#e6c46a':'#cfe','right');
+        if(k===i)cursor(x+20,yy+21)});
+      // Detailfeld der markierten Attacke
+      const r=rows[i],d=MV[r.n],cat=catName(d),px0=x+w+20,pw=W-px0-30;panel(px0,y,pw,rows.length*rowH+30);
+      txt(r.n+(r.neu?'  (neu)':''),px0+20,y+38,24,'#f4f1e8');typeBadge(d.type,px0+20,y+52,92,26);
+      ctx.fillStyle=catCol[cat]||'#666';rr(px0+122,y+52,104,26,6);ctx.fill();txt(cat,px0+174,y+71,16,'#fff','center',true,true);
+      [['Stärke',d.pow?String(d.pow):'–'],['Genauigkeit',d.acc?d.acc+' %':'–'],['AP',(r.neu?r.max:r.pp+' / '+r.max)]].forEach(([a,b],k)=>{txt(a,px0+20,y+112+k*28,18,'#9fc');txt(b,px0+pw-20,y+112+k*28,18,'#f4f1e8','right')});
+      wrap(moveDesc(d),pw-40,17).slice(0,6).forEach((l,k)=>txt(l,px0+20,y+210+k*24,17,'#dfe'));
+      if(conf!==null){const q=conf<0?'Soll '+monName(m)+' '+n+' wirklich nicht erlernen?':monName(m)+' vergisst '+rows[conf].n+' und erlernt '+n+'. Sicher?';
+        ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,0,W,H);panel(60,H-190,W-120,150);wrap(q,W-360,22).slice(0,2).forEach((l,k)=>txt(l,90,H-140+k*32,22,'#f4f1e8'));
+        ['Ja','Nein'].forEach((o,k)=>{txt(o,W-200,H-140+k*42,24,'#f4f1e8');if(k===ci)cursor(W-224,H-148+k*42)})}
+      else txt('A: wählen · B: nicht erlernen',x,H-22,18,'#9fc')},
+    update(){if(conf!==null){if(nav('up')||nav('down')){ci=1-ci;Audio_.sfx('sel')}
+        if(take('a')){if(ci===0){Audio_.sfx('ok');popLayer(L);res(conf)}else{conf=null;Audio_.sfx('sel')}}else if(take('b')){conf=null;Audio_.sfx('sel')}return}
+      if(nav('up')){i=(i+rows.length-1)%rows.length;Audio_.sfx('sel')}if(nav('down')){i=(i+1)%rows.length;Audio_.sfx('sel')}
+      if(take('a'))ask(rows[i].neu?-1:i);else if(take('b'))ask(-1)}};
+  pushLayer(L);guardInput()})}
 // Attacke außerhalb des Kampfes lernen (mit Vergessen-Abfrage)
 async function learnOverworld(m,n,who){if(m.moves.length<4){m.moves.push({n,pp:MV[n].pp});Audio_.sfx('ok');await say(monName(m)+' hat '+n+' erlernt!',who);return true}
   guardInput();await say(monName(m)+' kennt schon vier Attacken. Welche soll es für '+n+' vergessen?',who);
-  guardInput();const k=await chooseList('Welche Attacke vergessen?',m.moves.map(x=>({label:x.n,type:MV[x.n].type,right:'AP '+x.pp+'/'+MV[x.n].pp,info:moveInfo(x.n)})).concat([{label:'Nicht lernen',info:n+' wird nicht erlernt.'}]));
+  const k=await moveLearnScreen(m,n);
   if(k<0||k>=m.moves.length){await say(monName(m)+' hat '+n+' nicht erlernt.',who);return false}
   const old=m.moves[k].n;m.moves[k]={n,pp:MV[n].pp};Audio_.sfx('ok');await say('1, 2 und … Schwupp! '+monName(m)+' hat '+old+' vergessen und '+n+' erlernt!',who);return true}
 // Alle Attacken, die ein Animon bis zu seinem Level gelernt haben könnte (auch aus Vorstufen)
