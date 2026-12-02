@@ -265,13 +265,14 @@ const ITEMS={
  'Top-Beleber':{icon:'itSuperPotion',price:4000,revive:1,desc:'Belebt ein kampfunfähiges Animon mit allen KP wieder.'},
  Schutz:{icon:'itPotion',price:350,repel:100,desc:'Hält 100 Schritte lang wilde Animon fern.'},
  'Super-Schutz':{icon:'itPotion',price:500,repel:200,desc:'Hält 200 Schritte lang wilde Animon fern.'},
- 'Rasereikristall':{icon:'itRage',price:0,lure:60,desc:'Ein roter Resonanzkristall von Syndikat Null. Lockt 60 Schritte lang rasende Animon an: stärker und wilder, aber sie bringen 50 % mehr EP.'},
  'Resonanz-Sphäre':{icon:'itSphere',price:200,ball:1,desc:'Basis-Sphäre zum Fangen wilder Animon.'},
  'Mega-Sphäre':{icon:'itSphereMega',price:600,ball:1.5,desc:'Bessere Fangquote als die Basis-Sphäre.'},
  'Ultra-Sphäre':{icon:'itSphereUltra',price:1200,ball:2,desc:'Hohe Fangquote für starke Animon.'},
  'Wald-Sphäre':{icon:'itSphereWald',price:500,ball:1,bonus:['Pflanze','Käfer'],desc:'Besonders wirksam bei Pflanzen- und Käfer-Animon.'},
  Kernsplitter:{icon:'itShard',key:1,desc:'Ein Splitter des Wurzelkerns. Er pulsiert im Takt deiner Animon. Schaltet den Resonanz-Ausbruch frei.'},
  'Safari-Ball':{icon:'itSphereWald',ball:1.5,desc:'Ein Ball, der nur in der Safari-Zone funktioniert.'},
+ 'Resonanzkapsel':{icon:'itCapsule',price:1500,ball:2,rageOnly:1,desc:'Spezial-Sphäre mit rotem Kristallkern. Die einzige Sphäre, die rasende Animon halten kann. Bei normalen Animon wirkt sie nicht.'},
+ 'Resonanzverstärker':{icon:'itPrisma',key:1,desc:'Ein Geschenk von Prof. Vance. Er verstärkt die Resonanz zu deinem Team: Deine Animon erhalten 50 % mehr EP aus Kämpfen.'},
  'Sonderbonbon':{icon:'itPrisma',candy:1,price:0,desc:'Ein seltenes Bonbon voller Energie. Ein Animon steigt sofort um ein Level auf.'},
  'Zugangskarte':{icon:'itShard',key:1,desc:'Eine Schlüsselkarte von Syndikat Null. Öffnet die Filiale in Stahlwerk.'},
  'Nebellaterne':{icon:'itPrisma',key:1,desc:'Die heilige Laterne der Moor-Siedlung. Ihr Licht weist den Weg durch den Nebel des Schattenmoors.'},
@@ -349,9 +350,9 @@ function cursor(x,y){const t=performance.now()/200;ctx.fillStyle='#7af2e6';ctx.b
 function typeBadge(t,x,y,w=92,h=24){ctx.fillStyle=TYPE_COL[t];rr(x,y,w,h,6);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=2;ctx.stroke();const fs=Math.round(h*.62);txt(t,x+w/2,y+h/2+fs*.36,fs,'#fff','center',true,true)}
 function bar(x,y,w,h,frac,col,bg='#20303a'){ctx.fillStyle=bg;rr(x,y,w,h,h/2);ctx.fill();if(frac>0){ctx.fillStyle=col;rr(x,y,Math.max(h,w*Math.min(1,frac)),h,h/2);ctx.fill()}ctx.strokeStyle='#0b1a20';ctx.lineWidth=2;rr(x,y,w,h,h/2);ctx.stroke()}
 function hpCol(f){return f>.5?'#5fd36a':f>.2?'#f2c832':'#e8503a'}
-let _rageIc=null;function rageIcon(){if(_rageIc)return _rageIc;const r=OBJ.itShard,c=document.createElement('canvas');c.width=r[2];c.height=r[3];const g=c.getContext('2d');g.drawImage(IMG.objects,r[0],r[1],r[2],r[3],0,0,r[2],r[3]);
+let _rageIc=null;function rageIcon(){if(_rageIc)return _rageIc;const r=OBJ.itSphere,c=document.createElement('canvas');c.width=r[2];c.height=r[3];const g=c.getContext('2d');g.drawImage(IMG.objects,r[0],r[1],r[2],r[3],0,0,r[2],r[3]);
   try{const d=g.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const l=(p[i]+p[i+1]+p[i+2])/3;p[i]=Math.min(255,l*1.35+40);p[i+1]=l*.32;p[i+2]=l*.28}g.putImageData(d,0,0)}catch(e){}return _rageIc=c}
-function spr(name,x,y,s=SC){if(name==='itRage'){const c=rageIcon();ctx.drawImage(c,Math.round(x),Math.round(y),c.width*s,c.height*s);return}const r=OBJ[name];if(!r)return;ctx.drawImage(IMG.objects,r[0],r[1],r[2],r[3],Math.round(x),Math.round(y),r[2]*s,r[3]*s)}
+function spr(name,x,y,s=SC){if(name==='itCapsule'){const c=rageIcon();ctx.drawImage(c,Math.round(x),Math.round(y),c.width*s,c.height*s);return}const r=OBJ[name];if(!r)return;ctx.drawImage(IMG.objects,r[0],r[1],r[2],r[3],Math.round(x),Math.round(y),r[2]*s,r[3]*s)}
 function tile(idx,x,y){const sx=(idx%16)*16,sy=Math.floor(idx/16)*16;ctx.drawImage(IMG.tiles,sx,sy,16,16,Math.round(x),Math.round(y),TS,TS)}
 function monImg(sp,x,y,size,flip=false,alpha=1,sil=false,back=false){const im=(back&&IMG['monb_'+sp.img])||IMG['mon_'+sp.img];if(!im)return;ctx.save();ctx.imageSmoothingEnabled=true;ctx.globalAlpha=alpha;if(sil)ctx.filter='brightness(0)';
   if(flip){ctx.translate(x+size,y);ctx.scale(-1,1);ctx.drawImage(im,0,0,size,size)}else ctx.drawImage(im,x,y,size,size);ctx.restore();ctx.imageSmoothingEnabled=false}
@@ -1828,7 +1829,6 @@ function stepDone(){const m=world.map;world.stepCount++;G.steps=(G.steps||0)+1;h
   if(w){doWarp(w);return}
   for(const z of m.zones){if(G.x>=z.x&&G.x<z.x+z.w&&G.y>=z.y&&G.y<z.y+z.h&&(!z.cond||z.cond())){runScript(z.run);return}}
   if(checkTrainers())return;
-  if(G.rageLure>0){G.rageLure--;if(G.rageLure===0){runScriptFn(()=>say('Das rote Leuchten des Rasereikristalls erlischt.'));return}}
   if(G.repel>0){G.repel--;if(G.repel===0){runScriptFn(()=>say('Die Wirkung des Schutzes lässt nach.'));return}}
   const here=cell(m,G.x,G.y);
   if(!(G.repel>0)&&m.enc&&G.team.length&&(here==='"'||(m.enc.floor&&m.enc.floor.includes(here)))&&Math.random()<(here==='"'?m.enc.rate:m.enc.floorRate||.06)){wildBattle(m.enc);return}
@@ -2068,7 +2068,7 @@ function openBag(inBattle,cb){let p=0,i=0,top=0;
         txt(tg?(G.flags[tg]!==false?'AN':'AUS'):ITEMS[n].key?'':'×'+G.bag[n],520,y+26,22,tg?(G.flags[tg]!==false?'#7f7':'#f99'):'#e6c46a','right');if(k===i)cursor(40,y+18)});
       if(ls.length>9)txt((top>0?'▲ ':'')+(top+9<ls.length?'▼':''),290,512,16,'#9fc','center');
       panel(570,70,360,450);const it=ls[i];if(it){spr(ITEMS[it].icon,590,90,4);wrap(ITEMS[it].desc,320,20).forEach((l,k)=>txt(l,590,190+k*28,20,'#dfe','left',false))}
-      if(G.repel>0)txt('Schutz aktiv: noch '+G.repel+' Schritte',590,500,17,'#7f7');if(G.rageLure>0)txt('Rasereikristall: noch '+G.rageLure+' Schritte',590,478,17,'#ff7a66');if(it==='Jetonbox')txt('Jetons: '+(G.tokens||0),590,470,22,'#e6c46a')},
+      if(G.repel>0)txt('Schutz aktiv: noch '+G.repel+' Schritte',590,500,17,'#7f7');if(it==='Jetonbox')txt('Jetons: '+(G.tokens||0),590,470,22,'#e6c46a')},
     update(){if(nav('left')){p=(p+POCKETS.length-1)%POCKETS.length;i=0;top=0}if(nav('right')){p=(p+1)%POCKETS.length;i=0;top=0}
       const ls=list();if(i>=ls.length)i=Math.max(0,ls.length-1);if(nav('down'))i=Math.min(ls.length-1,i+1);if(nav('up'))i=Math.max(0,i-1);
       if(take('b')){popLayer(L);cb&&cb(null);return}
@@ -2076,8 +2076,6 @@ function openBag(inBattle,cb){let p=0,i=0,top=0;
         if(it.ball){if(inBattle){popLayer(L);cb(n)}else runScriptFn(()=>say('Sphären kannst du nur im Kampf gegen wilde Animon einsetzen.'));return}
         if(it.repel){if(inBattle){runScriptFn(()=>say('Das kannst du im Kampf nicht benutzen.'));return}if(G.repel>0){runScriptFn(()=>say('Es wirkt noch ein Schutz.'));return}
           G.repel=it.repel;useItemCount(n);Audio_.sfx('ok');runScriptFn(()=>say(n+' wirkt jetzt '+it.repel+' Schritte lang.'));return}
-        if(it.lure){if(inBattle){runScriptFn(()=>say('Das kannst du im Kampf nicht benutzen.'));return}if(G.rageLure>0){runScriptFn(()=>say('Der Rasereikristall leuchtet noch.'));return}
-          G.rageLure=it.lure;useItemCount(n);Audio_.sfx('res');runScriptFn(()=>say('Der Kristall glüht rot auf. '+it.lure+' Schritte lang werden nur rasende Animon angelockt!'));return}
         if(it.heal||it.cure||it.revive){openTeam('pick',k=>{if(k<0)return;const m=G.team[k];
           const no=it.revive?m.hp>0:(m.hp<=0||(it.heal&&m.hp>=m.stats[0])||(it.cure&&m.status!==it.cure));
           if(no){runScriptFn(()=>say('Das hätte keine Wirkung.'));return}
@@ -2181,7 +2179,7 @@ function openBox(){ensureBoxes();Audio_.sfx('door');let area='box',bi=0,i=0,held
 // ---------- Laden
 function shopCat(it){return it.ball?0:it.cure&&!it.heal&&!it.revive?2:1}
 const SHOP_CATS=['Sphären','Verbrauchsgegenstände','Status-Items'];
-function openShop(){return new Promise(res=>{const raw=['Resonanz-Sphäre','Trank','Gegengift','Para-Heiler','Feuerheiler','Aufwecker','Schutz','Supertrank','Wald-Sphäre'].concat(G.badges.length?['Mega-Sphäre']:[]).concat(G.badges.length>=2?['Beleber']:[]).concat(G.badges.length>=3?['Ultra-Sphäre','Hypertrank','Super-Schutz']:[]).concat(G.badges.length>=6?['Top-Trank','Top-Beleber']:[]);
+function openShop(){return new Promise(res=>{const raw=['Resonanz-Sphäre','Trank','Gegengift','Para-Heiler','Feuerheiler','Aufwecker','Schutz','Supertrank','Wald-Sphäre'].concat(G.badges.length?['Mega-Sphäre']:[]).concat(G.badges.length>=2?['Beleber']:[]).concat(G.badges.length>=3?['Ultra-Sphäre','Hypertrank','Super-Schutz']:[]).concat(G.badges.length>=6?['Top-Trank','Top-Beleber']:[]).concat(G.flags.rage1?['Resonanzkapsel']:[]);
   // nach Kategorie sortiert (Reihenfolge innerhalb bleibt), Zeilen mit Überschriften
   const sub=it=>it.heal?0:it.revive?1:it.repel?2:3;
   const stock=[0,1,2].flatMap(c=>raw.filter(n=>ITEMS[n]&&shopCat(ITEMS[n])===c).sort((a,b)=>sub(ITEMS[a])-sub(ITEMS[b])||ITEMS[a].price-ITEMS[b].price));
@@ -2229,7 +2227,7 @@ const SKEY={acc:0,atk:1,def:2,spa:3,spd:4,ini:5};
 const ACC_MUL=[3/9,3/8,3/7,3/6,3/5,3/4,1,4/3,5/3,2,7/3,8/3,3];
 let B=null;
 function side(m){return {m,st:[0,0,0,0,0,0],res:0,resT:0,flinch:false,shown:m.hp,slp:0,xpS:m.xp}}
-function stat(s,k){const m=s.m;let v=m.stats[k]*STAGE_MUL[6+s.st[k]];if(m.rage&&B&&s!==B.me&&(k===1||k===3||k===5))v*=1.2;if(s.resT>0)v*=(s===B.me&&G.flags.sync)?1.35:1.25;if(k===5&&m.status==='par')v*=.5;return v}
+function stat(s,k){const m=s.m;let v=m.stats[k]*STAGE_MUL[6+s.st[k]];if(s.resT>0)v*=(s===B.me&&G.flags.sync)?1.35:1.25;if(k===5&&m.status==='par')v*=.5;return v}
 function mainMove(m){let best=null,bv=-1;const ty=SP[m.sp].types;m.moves.forEach(x=>{const d=MV[x.n];const v=d.pow*(ty.includes(d.type)?1.5:1);if(d.cat!=='X'&&x.n!=='Verzweifler'&&v>bv){bv=v;best=x.n}});return best}
 
 function bmsg(text,auto,speaker){if(B&&B.o.duel&&!B.o.guest)Net.send({t:'ev',e:'msg',text,auto,snap:duelSnap()});return new Promise(res=>{clearPressed();B.msg={text,ch:0,res,speaker,auto:auto?performance.now()+auto*autoMul():0}})}
@@ -2395,7 +2393,9 @@ async function battleTurn(){
       myAction={type:'move',n:it.n};break}
   }else if(act===1){const k=await pickTeam(false);if(k<0||k===B.mi)return null;myAction={type:'switch',i:k}}
   else if(B.o.duel){await bmsg('Im Duell nicht möglich.',800);return null}
-  else if(act===2){const r=await new Promise(res=>openBag(true,res));if(!r)return null;if(typeof r==='string'&&B.o.trainer){await bmsg('Animon anderer Trainer kann man nicht fangen!');return null}if(typeof r==='string'&&G.team.length>=6&&!boxFree()){await bmsg('Dein Team und alle Boxen sind voll! Mach erst am Box-Terminal Platz.');return null}if(typeof r==='string'&&B.o.noCatch){await bmsg('Es weicht der Sphäre aus!');useItemCount(r);return null}myAction=typeof r==='string'?{type:'ball',it:r}:{type:'item',r}}
+  else if(act===2){const r=await new Promise(res=>openBag(true,res));if(!r)return null;if(typeof r==='string'&&B.o.trainer){await bmsg('Animon anderer Trainer kann man nicht fangen!');return null}if(typeof r==='string'&&G.team.length>=6&&!boxFree()){await bmsg('Dein Team und alle Boxen sind voll! Mach erst am Box-Terminal Platz.');return null}if(typeof r==='string'&&!B.o.noCatch&&B.foe.m.rage&&!ITEMS[r].rageOnly){await bmsg('Die roten Kristalle von '+B.foe.m.sp+' stoßen jede gewöhnliche Sphäre ab! Nur eine Resonanzkapsel kann es halten.');return null}
+  if(typeof r==='string'&&ITEMS[r].rageOnly&&!B.foe.m.rage){await bmsg('Die Resonanzkapsel reagiert nur auf rasende Animon.');return null}
+  if(typeof r==='string'&&B.o.noCatch){await bmsg('Es weicht der Sphäre aus!');useItemCount(r);return null}myAction=typeof r==='string'?{type:'ball',it:r}:{type:'item',r}}
   else if(act===3){if(B.o.trainer){await bmsg('Gegen Trainer kannst du nicht fliehen!');return null}
     const chance=Math.min(1,(stat(B.me,5)*1.3)/Math.max(1,stat(B.foe,5))+.15*B.turn);if(Math.random()<chance){await bmsg('Du bist entkommen!');return 'run'}await bmsg('Flucht gescheitert!');myAction={type:'none'}}
   B.turn++;
@@ -2505,7 +2505,7 @@ async function checkFaints(){
     const k=await pickTeam(true);B.anims=B.anims.filter(a=>!(a.kind==='hidden'&&a.who==='me'));await mySendOut(k);return null}
   return null}
 // EP skalieren mit dem Levelabstand: schwaechere Gegner geben weniger, staerkere mehr (kein Grind-Zwang, kein Farmen schwacher Gegner)
-function xpGain(foe,m){const f=Math.pow((2*foe.lv+10)/(foe.lv+m.lv+10),2);const early=G.badges.length<2?1.3:G.badges.length<4?1.15:1;return (foe.rage?1.5:1)*SP[foe.sp].xp*foe.lv/5*f*early*(B.o.trainer?(G.badges.length>=4?1.8:1.5):1)}
+function xpGain(foe,m){const f=Math.pow((2*foe.lv+10)/(foe.lv+m.lv+10),2);const early=G.badges.length<2?1.3:G.badges.length<4?1.15:1;return (foe.rage?1.5:1)*(G.bag['Resonanzverstärker']?1.5:1)*SP[foe.sp].xp*foe.lv/5*f*early*(B.o.trainer?(G.badges.length>=4?1.8:1.5):1)}
 async function giveBattleXP(foe){
   const alive=[...B.participants].filter(m=>m.hp>0&&G.team.includes(m));if(!alive.length)return;
   const others=G.team.filter(m=>m.hp>0&&!alive.includes(m));
@@ -2533,32 +2533,27 @@ function drawThrow(fx){const p=Math.min(1,(performance.now()-fx.start)/600);cons
 async function throwBall(it){useItemCount(it);B.throwFx={it,start:performance.now()};await bmsg(G.name+' wirft eine '+it+'!',500);await wait(600);B.throwFx.land=1;
   B.anims.push({kind:'hidden',who:'foe',start:0,ms:1e9});Audio_.sfx('catch');
   const m=B.foe.m,sp=SP[m.sp];let ball=ITEMS[it].ball;const master=!!ITEMS[it].master;if(ITEMS[it].bonus&&sp.types.some(t=>ITEMS[it].bonus.includes(t)))ball=3.5;
-  const a=((3*m.stats[0]-2*m.hp)*sp.catch*ball/(3*m.stats[0]))*(m.status==='slp'?2:m.status?1.5:1)*(B.catchMul||1)*(m.rage?.6:1);const p=master?1:Math.min(1,a/255);const shakeP=Math.pow(p,.25);
+  const a=((3*m.stats[0]-2*m.hp)*sp.catch*ball/(3*m.stats[0]))*(m.status==='slp'?2:m.status?1.5:1)*(B.catchMul||1);const p=master?1:Math.min(1,a/255);const shakeP=Math.pow(p,.25);
   let shakes=0;for(let k=0;k<3;k++){B.throwFx.shake=1;await wait(450);B.throwFx.shake=0;await wait(250);if(Math.random()<shakeP){shakes++;Audio_.sfx('catch')}else break}
-  if(shakes===3){undoTransform(m);Audio_.sfx('caught');await bmsg('Geschafft! '+m.sp+' wurde gefangen!');if(m.rage){delete m.rage;await bmsg('Die roten Kristalle zerfallen. '+m.sp+' beruhigt sich.',900)}B.throwFx=null;G.dex[m.sp]=2;m.hp=Math.max(1,m.hp);
+  if(shakes===3){undoTransform(m);Audio_.sfx('caught');await bmsg('Geschafft! '+m.sp+' wurde gefangen!');if(m.rage){calmMon(m);await bmsg('Die roten Kristalle zerfallen. '+m.sp+' beruhigt sich.',900)}B.throwFx=null;G.dex[m.sp]=2;m.hp=Math.max(1,m.hp);
     if(G.team.length<6){G.team.push(m)}else{const bi=storeInBox(m);await bmsg(m.sp+' wurde in '+boxName(bi)+' geschickt.')}
     return true}
   B.throwFx=null;B.anims=B.anims.filter(a=>!(a.kind==='hidden'&&a.who==='foe'));await bmsg(['Oh nein! Es hat sich befreit!','Fast hätte es geklappt!','Argh! Beinahe!'][Math.min(2,shakes)],900);return false}
 
 // ---- Einstiegspunkte
 async function wildBattle(enc){runScriptFn(async()=>{const tot=enc.list.reduce((a,e)=>a+e[1],0);let r=Math.random()*tot,e=enc.list[0];for(const x of enc.list){r-=x[1];if(r<=0){e=x;break}}
-  const lv=e[2]+rnd(e[3]-e[2]+1);const foe=makeMon(e[0],lv);const rage=rollRage();if(rage)foe.rage=1;const res=await startBattle({foes:[foe],rage});await afterBattle(res)})}
+  const lv=e[2]+rnd(e[3]-e[2]+1);const foe=makeMon(e[0],lv);const rage=rollRage();if(rage)enrage(foe);const res=await startBattle({foes:[foe],rage});await afterBattle(res)})}
 // ---- Rasende Animon ----
-const RAGE_CHANCE=.04;
-function rollRage(){if(world.map&&world.map.safari)return 0;if(G.rageLure>0)return 1;if(!(G.flags.rage1||G.region===2||(G.badges&&G.badges.length>=3)))return 0;return Math.random()<RAGE_CHANCE?1:0}
+// Jedes Gebiet hat eine feste Rate zwischen 1 und 5 %. Erst nach dem rasenden Kieselbub am Bohrturm (Flag rage1).
+function rageRate(m){if(!m)return 0;let h=0;for(const c of m.id)h=(h*31+c.charCodeAt(0))>>>0;return (1+h%5)/100}
+function rollRage(){const m=world.map;if(!G.flags.rage1||!m||m.safari)return 0;return Math.random()<rageRate(m)?1:0}
+function enrage(m){if(m.rage)return m;m.preRage=m.stats.slice();m.stats=m.stats.map(v=>Math.round(v*1.2));m.hp=m.stats[0];m.rage=1;return m}
+function calmMon(m){if(!m.rage)return;if(m.preRage){const f=m.hp/Math.max(1,m.stats[0]);m.stats=m.preRage;m.hp=Math.max(1,Math.round(m.stats[0]*f))}delete m.preRage;delete m.rage;m.raged=1}
 function battleTheme(o){if(o&&o.duel)return o.music||'trainer';const f=B&&B.foe?B.foe.m:(o&&o.foes&&o.foes[0]);if((o&&o.rage)||(f&&f.rage))return 'rage';return o&&o.trainer?(o.music||'trainer'):'battle'}
-function isSyndikat(tr){return !!tr&&(tr.ch==='grunt'||tr.ch==='sora'||tr.ch==='vane'||/Syndikat|Kommandant|Direktor Vane/.test(tr.name||''))}
-async function maybeSyndRage(){if(!B||!B.o.trainer||B.o.duel||B.rageUsed||!isSyndikat(B.o.trainer))return;const last=B.fi===B.foes.length-1;
-  const boss=!!B.o.trainer.res;if(!last||Math.random()>(boss?1:.45))return;B.rageUsed=1;const tr=B.o.trainer;
-  await bmsg(tr.name+' zerbricht einen Rasereikristall!',0,tr.name);Audio_.sfx('crit');B.anims.push({kind:'ragefx',who:'foe',start:performance.now(),ms:900});await wait(500);
-  B.foe.m.rage=1;Audio_.play('rage',true);await bmsg('Rote Resonanzkristalle brechen aus '+monName(B.foe.m)+' hervor – es gerät in Raserei!',1200);G._synDrop=1}
-{const _fso=foeSendOut;foeSendOut=async function(first){const r=await _fso(first);await maybeSyndRage();return r}}
 async function trainerBattle(n,extra={}){const tr=n.trainer;
   const pre=PRE_TALK[n.id];if(pre&&!extra.noPre){await say(pre,tr.name)}
   const foes=tr.team.map(([s,l])=>makeMon(s,l));const res=await startBattle({foes,trainer:Object.assign({ch:n.ch},tr),bg:extra.bg,music:extra.music});
-  if(res==='win'){G.flags['def_'+n.id]=1;G.money+=tr.money||100;Audio_.play('victory',true);await say('Du hast '+tr.name+' besiegt und erhältst '+(tr.money||100)+' Æ.');
-    if(isSyndikat(Object.assign({ch:n.ch},tr))&&(G._synDrop||Math.random()<.3)){addItem('Rasereikristall',1);Audio_.sfx('ok');await say(tr.name+' hat einen Rasereikristall verloren. Du hebst ihn auf.')}}
-  G._synDrop=0;
+  if(res==='win'){G.flags['def_'+n.id]=1;G.money+=tr.money||100;Audio_.play('victory',true);await say('Du hast '+tr.name+' besiegt und erhältst '+(tr.money||100)+' Æ.');}
   await afterBattle(res);return res}
 async function afterBattle(res){
   if(res==='lose'){Audio_.play('lab',true);await say('Du hast keine kampffähigen Animon mehr … Alles wird schwarz.');await fadeOut(500);
@@ -2578,6 +2573,8 @@ function newGame(){G={opts:{eff:true},name:'Ari',map:'home',x:2,y:3,dir:'down',t
 function saveGame(){if(Duel.active)return false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(G));return true}catch(e){return false}}
 function loadGame(){try{const s=localStorage.getItem(SAVE_KEY);if(!s)return false;G=JSON.parse(s);migrateSave();G.opts=G.opts||{eff:true};if(G.opts.vol!==undefined)Audio_.setVol(G.opts.vol);[...G.team,...G.boxes.flat()].forEach(m=>{if(!m)return;if(m.g===undefined)m.g=monGender(m.sp);if(m.nat===undefined){m.nat=NEUTRAL_NATS[rnd(5)];refreshStats(m)}});return true}catch(e){return false}}
 function migrateSave(){G.flags=G.flags||{};G.bag=G.bag||{};const notes=[],hints=[];
+  delete G.bag['Rasereikristall'];delete G.rageLure;delete G._synDrop;
+  if(G.flags.rage1&&!G.flags.kapseln){G.flags.kapseln=1;addItem('Resonanzkapsel',5);notes.push('5 Resonanzkapseln')}
   if(!G.boxes){G.boxes=[];const old=(G.box||[]).filter(Boolean);for(let i=0;i<old.length;i++){const b=Math.floor(i/30);while(G.boxes.length<=b)G.boxes.push(Array(30).fill(null));G.boxes[b][i%30]=old[i]}delete G.box}
   ensureBoxes();
   if(G.flags.starter)G.flags.starter=G.flags.starter;
@@ -2977,6 +2974,15 @@ const SCRIPTS={
      await say('Und du hast schon ein Siegel? Dann sollst du auch die richtige Ausrüstung haben.','Prof. Vance');
      addItem('Meister-Sphäre',1);Audio_.sfx('caught');await say('Du hast eine MEISTER-SPHÄRE erhalten!');
      await say('Sie fängt jedes wilde Animon – ohne Ausnahme. Davon gibt es nur sehr wenige. Heb sie dir für etwas ganz Besonderes auf.','Prof. Vance');return}
+   if(G.flags.rage1&&!G.flags.verstaerker){const n3=G.team.filter(m=>m.raged).length;
+     if(n3>=3){G.flags.verstaerker=1;
+       await say('Drei Animon, die einmal rasend waren – und jetzt ganz ruhig in deinem Team! Lass mich ihre Resonanz messen …','Prof. Vance');
+       await fadeOut(250);Audio_.sfx('res');await wait(600);await fadeIn(250);
+       await say('Faszinierend! Die roten Kristalle haben ihre Resonanz nicht zerstört, sondern verstärkt. Daraus habe ich etwas gebaut.','Prof. Vance');
+       addItem('Resonanzverstärker',1);Audio_.sfx('caught');await say('Du hast den RESONANZVERSTÄRKER erhalten!');
+       await say('Er überträgt diese Verstärkung auf dein ganzes Team: Deine Animon erhalten ab jetzt 50 % mehr EP aus Kämpfen.','Prof. Vance');return}
+     await say('Rasende Animon … Ich muss sie unbedingt untersuchen. Bring mir drei, die du gefangen hast – in deinem Team.','Prof. Vance');
+     await say('Bisher hast du '+n3+' von 3 dabei. Denk an die Resonanzkapseln – nur die können sie halten.','Prof. Vance');return}
    if(!G.flags.shard){await say('Im Moospfad haben meine Sensoren starke Kernschwingungen gemessen. Sieh dich dort um – aber vorsichtig!','Prof. Vance');return}
    await say('Ein Kernsplitter, der auf dein Animon reagiert? Unglaublich … Das bedeutet, die Kerne „hören“ uns. Nutze den Resonanz-Ausbruch weise.','Prof. Vance')},
  async heal(){const c=await ask('Willkommen im Resonanz-Zentrum! Sollen wir deine Animon mit Kristallenergie heilen?',['Ja, bitte','Nein, danke'],'Pflegerin Nia',1);
@@ -3081,6 +3087,10 @@ const SCRIPTS={
    if(res==='lose'){await afterBattle(res);return}
    G.flags.rage1=1;
    await say('Es beruhigt sich … Siehst du? Ganz normale Animon werden zu Bestien, wenn Syndikat Null die Kerne anzapft.','Lyra');
+   await say('Ab jetzt kann dir überall ab und zu ein rasendes Animon begegnen. Sie sind stärker – aber du lernst viel von ihnen.','Lyra');
+   await say('Gewöhnliche Sphären zerspringen an ihren roten Kristallen. Nimm die hier – meine letzten Resonanzkapseln!','Lyra');
+   G.flags.kapseln=1;addItem('Resonanzkapsel',5);Audio_.sfx('caught');await say('Du hast 5 RESONANZKAPSELN erhalten!');
+   await say('Prof. Vance würde rasende Animon bestimmt gern untersuchen. Wenn du drei gefangen hast, bring sie ihm!','Lyra');
    await say('Glutstein liegt direkt am Feuerberg. Dort hat Syndikat Null ein Büro. Ich behalte die Küste im Auge – wir sehen uns!','Lyra');
    await walkNpc(ly,['left','left','up','up','up']);removeNpc(ly);await afterBattle('win')},
  async ignis(){
