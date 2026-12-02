@@ -40,25 +40,26 @@ const ATLAS={"tiles": {"grass0": 0, "grass1": 1, "grass2": 2, "grass3": 3, "flow
 const TYPES=['Normal','Feuer','Wasser','Pflanze','Elektro','Eis','Kampf','Gift','Boden','Flug','Psycho','Käfer','Gestein','Geist','Drache','Unlicht','Stahl','Fee'];
 const TYPE_COL={Normal:'#b5ae8c',Feuer:'#f07a3a',Wasser:'#4f8fe0',Pflanze:'#5fb85a',Elektro:'#f2c832',Eis:'#7fd8e0',Kampf:'#c8463a',Gift:'#9a4fb0',Boden:'#d1a85a',Flug:'#8fa8f0',Psycho:'#f0609a',Käfer:'#a3b828',Gestein:'#b39a52',Geist:'#6f5a9e',Drache:'#5a4ae0',Unlicht:'#5a4a44',Stahl:'#9aa8b8',Fee:'#ef9ad8'};
 // Wirkung: [sehr effektiv gegen, nicht sehr effektiv gegen, wirkungslos gegen]
+// Typtabelle: Standard + Aetheria-Regeln (Flug→Boden, Wasser→Stahl, Psycho→Geist, Fee→Geist jeweils ×2)
 const CHART={
  Normal:['','Gestein Stahl','Geist'],
  Feuer:['Pflanze Eis Käfer Stahl','Feuer Wasser Gestein Drache',''],
- Wasser:['Feuer Boden Gestein','Wasser Pflanze Drache',''],
+ Wasser:['Feuer Boden Gestein Stahl','Wasser Pflanze Drache',''],
  Pflanze:['Wasser Boden Gestein','Feuer Pflanze Gift Flug Käfer Drache Stahl',''],
  Elektro:['Wasser Flug','Elektro Pflanze Drache','Boden'],
  Eis:['Pflanze Boden Flug Drache','Feuer Wasser Eis Stahl',''],
  Kampf:['Normal Eis Gestein Unlicht Stahl','Gift Flug Psycho Käfer Fee','Geist'],
  Gift:['Pflanze Fee','Gift Boden Gestein Geist','Stahl'],
  Boden:['Feuer Elektro Gift Gestein Stahl','Pflanze Käfer','Flug'],
- Flug:['Pflanze Kampf Käfer','Elektro Gestein Stahl',''],
- Psycho:['Kampf Gift','Psycho Stahl','Unlicht'],
+ Flug:['Pflanze Kampf Käfer Boden','Elektro Gestein Stahl',''],
+ Psycho:['Kampf Gift Geist','Psycho Stahl','Unlicht'],
  Käfer:['Pflanze Psycho Unlicht','Feuer Kampf Gift Flug Geist Stahl Fee',''],
  Gestein:['Feuer Eis Flug Käfer','Kampf Boden Stahl',''],
  Geist:['Psycho Geist','Unlicht','Normal'],
  Drache:['Drache','Stahl','Fee'],
  Unlicht:['Psycho Geist','Kampf Unlicht Fee',''],
  Stahl:['Eis Gestein Fee','Feuer Wasser Elektro Stahl',''],
- Fee:['Kampf Drache Unlicht','Feuer Gift Stahl','']
+ Fee:['Kampf Drache Unlicht Geist','Feuer Gift Stahl','']
 };
 function typeEff(at,dt){const c=CHART[at];if(c[2].split(' ').includes(dt))return 0;if(c[0].split(' ').includes(dt))return 2;if(c[1].split(' ').includes(dt))return .5;return 1}
 
