@@ -1567,7 +1567,7 @@ function groundTile(m,x,y,c){const t=TIDX;
     case '=':return t['path'+(GSUF[m.ground]||'')+autoMask(m,x,y,'=')];
     case '#':return t['cobble'+(GSUF[m.ground]||'')+autoMask(m,x,y,'#')];
     case '~':case '4':return t[(m.sea?'sea':m.bog?'bogw':'water')+(Math.floor(world.anim/22)%3)+'_'+(m.indoor?15:autoMask(m,x,y,'~4B'+(m.toggle==='tide'&&!tgOn(m)?'2':'')))];
-    case '^':return t['lava'+(Math.floor(world.anim/26)%3)+'_'+autoMask(m,x,y,'^'+(m.toggle==='lava'?'12':''))];
+    case '^':return t['lava'+(Math.floor(world.anim/26)%3)+'_'+autoMask(m,x,y,'^B'+(m.toggle==='lava'?'12':''))];
     case '"':return t[({ash:'tallA',sand:'tallS',snow:'tallW',bog:'tallB'}[m.tall]||'tall')+(Math.floor(world.anim/40+x*.3)%2)];
     case ';':return t['ash'+(hsh(x,y)%7===0?2:hsh(x,y)%2)];
     case ':':return t['sand'+(hsh(x,y)%3)];
@@ -1587,7 +1587,7 @@ function groundTile(m,x,y,c){const t=TIDX;
     case '3':return groundTile(m,x,y,m.ground);
     case '7':case '8':case '9':case '5':case '&':return groundTile(m,x,y,m.ground==='.'||!m.ground?'.':m.ground);
     case 'p':return t.blossom;case '*':return t.flowersA;case '+':return t.flowersB;case '%':return t.flowersC;
-    case 'D':return t.deck;case 'B':return t.bridgeH;
+    case 'D':return t.deck;case 'B':{const u=bridgeUnder(m,x,y);return u&&u!=='Ø'?groundTile(m,x,y,u):t.bridgeH}
     case 'l':{const L=cell(m,x-1,y)==='l',R=cell(m,x+1,y)==='l';return t[!L?'ledgeL':!R?'ledgeR':'ledgeM']}
     case '_':return t[FLOOR[m.style]||'floor_wood'];case 'M':return t.floor_mat;case 'H':return t.floor_arena;
     default:{if(m.indoor)return t[FLOOR[m.style]||'floor_wood'];if(OBJCHARS.has(c)){for(const [dx,dy] of [[-1,0],[1,0],[0,1],[0,-1]]){const n=cell(m,x+dx,y+dy);if(';:k$.*+%pzyshi'.includes(n)&&n!==' ')return groundTile(m,x,y,n==='*'||n==='+'||n==='%'?'.':n)}if(m.ground!=='.')return groundTile(m,x,y,m.ground)}if(m.ground==='p'&&c==='X')return t.blossom;const h=hsh(x,y)%13;return t[h===0?'grass3':'grass'+(h%3)]}
@@ -1618,8 +1618,31 @@ function charSprite(ch,dir,frame,x,y,s=SC){const row=CHARS.indexOf(ch);if(row<0)
 // =============== BIOM-GRAFIK II: Berg-Terrassen, Tiefwasser, Pfützen, Regen, Spiegelung, Dschungel, Unterwasser ===============
 // Prozedurale 16x16-Pixelkacheln im Stil des Atlas; einmal gezeichnet und zwischengespeichert.
 const PT={};
+// ---------- Brücken: Untergrund (Wasser, Lava, Schlucht) läuft sichtbar unter den Planken durch ----------
+const BR_UNDER='~4^Ø';const BR_SELF='Bßø';
+function bridgeUnder(m,x,y){for(let k=1;k<4;k++)for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){const c=cell(m,x+dx*k,y+dy*k);if(c&&BR_UNDER.includes(c))return c}return null}
+function bridgeDir(m,x,y){m._brDir=m._brDir||{};const k0=x+','+y;if(m._brDir[k0])return m._brDir[k0];
+  // ganze Brücke (zusammenhängende Brückenfelder) bestimmen und Laufrichtung aus den Enden ableiten
+  const comp=[],seen=new Set([k0]),q=[[x,y]];while(q.length){const [cx,cy]=q.pop();comp.push([cx,cy]);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy,k=nx+','+ny;if(!seen.has(k)&&BR_SELF.includes(cell(m,nx,ny)||'.')){seen.add(k);q.push([nx,ny])}}}
+  const u=c=>!!c&&BR_UNDER.includes(c);let ends={h:0,v:0,uh:0,uv:0};
+  for(const [cx,cy] of comp){const L=cell(m,cx-1,cy),R=cell(m,cx+1,cy),U=cell(m,cx,cy-1),D=cell(m,cx,cy+1);
+    for(const c of [L,R])if(c&&!BR_SELF.includes(c)){if(u(c))ends.uh++;else ends.h++}
+    for(const c of [U,D])if(c&&!BR_SELF.includes(c)){if(u(c))ends.uv++;else ends.v++}}
+  // Land an den Seiten links/rechts = waagerecht gehen; Land oben/unten = senkrecht gehen
+  const d=(ends.h-ends.uh)>=(ends.v-ends.uv)?'h':'v';comp.forEach(([cx,cy])=>m._brDir[cx+','+cy]=d);return d}
+function bridgePlanks(m,x,y,sx,sy,dir){const self=c=>c&&BR_SELF.includes(c);
+  const edgeA=dir==='h'?!self(cell(m,x,y-1)):!self(cell(m,x-1,y)),edgeB=dir==='h'?!self(cell(m,x,y+1)):!self(cell(m,x+1,y));
+  const key='brp_'+dir+(edgeA?1:0)+(edgeB?1:0)+(hsh(x,y)%2);
+  const c=ptile(key,g=>{const a=edgeA?3:0,b=edgeB?13:16;
+    for(let i=0;i<16;i+=3){const col=(i+(hsh(x,y)%2)*3)%6?'#9a6634':'#7d4f26';
+      if(dir==='h'){px(g,i,a,col,2,b-a);px(g,i,a,'#b98048',2,1);px(g,i,b-1,'#5a3818',2,1)}else{px(g,a,i,col,b-a,2);px(g,a,i,'#b98048',b-a,1);px(g,a,i+1,'#5a3818',b-a,1)}}
+    const rope='#d8c08a',post='#5a3818';
+    if(edgeA){if(dir==='h'){px(g,0,2,rope,16,1);px(g,0,3,'#8c7650',16,1);px(g,0,1,post,2,3)}else{px(g,2,0,rope,1,16);px(g,3,0,'#8c7650',1,16);px(g,1,0,post,3,2)}}
+    if(edgeB){if(dir==='h'){px(g,0,13,rope,16,1);px(g,0,14,'#8c7650',16,1);px(g,0,12,post,2,3)}else{px(g,13,0,rope,1,16);px(g,12,0,'#8c7650',1,16);px(g,12,0,post,3,2)}}});
+  ctx.drawImage(c,sx,sy,TS,TS)}
 // Zusätzliche prozedurale Böden (Regionen können eigene eintragen: PGROUND[zeichen]=(m,x,y,sx,sy)=>…)
 const PGROUND={};
+PGROUND['B']=(m,x,y,sx,sy)=>{const u=bridgeUnder(m,x,y);if(!u)return;if(u==='Ø'&&PGROUND['Ø'])PGROUND['Ø'](m,x,y,sx,sy,'Ø');bridgePlanks(m,x,y,sx,sy,bridgeDir(m,x,y))};
 function ptile(key,fn,w=16,h=16){let c=PT[key];if(!c){c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');fn(g,w,h);PT[key]=c}return c}
 function prng(seed){let s=seed>>>0||1;return ()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}}
 function px(g,x,y,col,w=1,h=1){g.fillStyle=col;g.fillRect(x,y,w,h)}
@@ -3731,7 +3754,7 @@ function solRoute(id,name,o){const w=o.w||28,h=o.h||44;const m=solMap(id,w,h,{na
   (o.water||[]).forEach(([a,b,c,d,ch])=>m.fill(a,b,c,d,ch||'~'));
   const xm=3+Math.floor(r()*(w-10)),ya=Math.floor(h*.72),yb=Math.floor(h*.36);
   m.path([[x0,h-1],[x0,ya],[xm,ya],[xm,yb],[x1,yb],[x1,0]],3,o.pathCh||(o.ground===':'||o.ground==='ä'||o.ground==='ö'?':':'='));
-  (o.bridges||[]).forEach(([a,b,c,d])=>m.fill(a,b,c,d,'B'));
+  (o.bridges||[]).forEach(([a,b,c,d])=>{for(let j=b;j<b+d;j++)for(let i=a;i<a+c;i++)if(m.cells[j]&&'~4'.includes(m.cells[j][i]))m.cells[j][i]='B'});
   // hohes Gras: Flecken abseits des Wegs
   const free=(x,y)=>{const c=m.cells[y]&&m.cells[y][x];return c===m.ground};
   for(let k=0;k<(o.grass||8);k++){const gw=4+Math.floor(r()*5),gh=3+Math.floor(r()*4),gx=2+Math.floor(r()*(w-gw-4)),gy=3+Math.floor(r()*(h-gh-6));
@@ -3923,10 +3946,10 @@ const TMAPS={"urbaum1":["æææææææææææææææææææææææææææ�
 // --- neue Kacheln: Schlucht, Hängebrücken, Baumhöhle ---
 function solTile(key,fn,sx,sy){ctx.drawImage(ptile(key,fn),sx,sy,TS,TS)}
 function chasmBg(g,v){px(g,0,0,'#0c1a0f',16,16);for(let k=0;k<14;k++)px(g,(k*7+v*3)%16,(k*5+v)%16,k%3?'#081209':'#13261a');}
-PGROUND['Ø']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%4;const lip=cell(m,x,y-1)!=='Ø'&&cell(m,x,y-1)!=='ß'&&cell(m,x,y-1)!=='ø';
+PGROUND['Ø']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%4;const lip=!'Øßø'.includes(cell(m,x,y-1)||'.')&&!(cell(m,x,y-1)==='B'&&bridgeUnder(m,x,y-1)==='Ø');
   solTile('t_chasm'+v+(lip?'L':''),g=>{chasmBg(g,v);if(lip){px(g,0,0,'#3c2a18',16,3);px(g,0,3,'#2a1d10',16,1);for(let k=0;k<4;k++)px(g,2+k*4,4,'#2f6b2f',1,3+((k+v)%3)*2)}else if(v===1){px(g,5,0,'#2f6b2f',1,9);px(g,4,9,'#3f8a3a',3,2)}},sx,sy)};
-PGROUND['ß']=(m,x,y,sx,sy)=>solTile('t_bridgeH'+(hsh(x,y)%2),g=>{chasmBg(g,1);for(let i=0;i<16;i+=3)px(g,i,4,i%6?'#8a5a2b':'#6e4520',2,9);px(g,0,3,'#d8c08a',16,1);px(g,0,13,'#d8c08a',16,1);px(g,0,12,'#4a3018',16,1)},sx,sy);
-PGROUND['ø']=(m,x,y,sx,sy)=>solTile('t_bridgeV'+(hsh(x,y)%2),g=>{chasmBg(g,2);for(let j=0;j<16;j+=3)px(g,4,j,j%6?'#8a5a2b':'#6e4520',9,2);px(g,3,0,'#d8c08a',1,16);px(g,12,0,'#d8c08a',1,16)},sx,sy);
+PGROUND['ß']=(m,x,y,sx,sy)=>{PGROUND['Ø'](m,x,y,sx,sy,'Ø');bridgePlanks(m,x,y,sx,sy,'h')};
+PGROUND['ø']=(m,x,y,sx,sy)=>{PGROUND['Ø'](m,x,y,sx,sy,'Ø');bridgePlanks(m,x,y,sx,sy,'v')};
 PGROUND['æ']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%3;solTile('t_bark'+v,g=>{px(g,0,0,'#4a2f1a',16,16);for(let i=0;i<16;i+=4)px(g,i+(v%2),0,'#3a2414',1,16);px(g,7,3+v*3,'#5c3b22',2,5);px(g,12,9-v,'#2c1b0e',2,3)},sx,sy)};
 PGROUND['Æ']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%4;solTile('t_wood'+v,g=>{px(g,0,0,'#a0703f',16,16);px(g,0,7+v%2,'#8a5d32',16,1);px(g,0,15,'#7a512b',16,1);if(v===0){px(g,4,3,'#7a512b',6,1);px(g,3,4,'#7a512b',1,2);px(g,10,4,'#7a512b',1,2);px(g,4,6,'#7a512b',6,1)}if(v===2)px(g,11,10,'#b88550',3,2)},sx,sy)};
 PGROUND['œ']=(m,x,y,sx,sy)=>{const v=hsh(x,y)%2;solTile('t_root'+v,g=>{px(g,0,0,'#a0703f',16,16);px(g,0,7,'#8a5d32',16,1);const c='#5b3a1e',d='#3e2712';
