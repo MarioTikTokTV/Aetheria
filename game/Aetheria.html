@@ -352,7 +352,7 @@ function bar(x,y,w,h,frac,col,bg='#20303a'){ctx.fillStyle=bg;rr(x,y,w,h,h/2);ctx
 function hpCol(f){return f>.5?'#5fd36a':f>.2?'#f2c832':'#e8503a'}
 let _rageIc=null;function rageIcon(){if(_rageIc)return _rageIc;const r=OBJ.itSphere,c=document.createElement('canvas');c.width=r[2];c.height=r[3];const g=c.getContext('2d');g.drawImage(IMG.objects,r[0],r[1],r[2],r[3],0,0,r[2],r[3]);
   try{const d=g.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const l=(p[i]+p[i+1]+p[i+2])/3;p[i]=Math.min(255,l*1.35+40);p[i+1]=l*.32;p[i+2]=l*.28}g.putImageData(d,0,0)}catch(e){}return _rageIc=c}
-function spr(name,x,y,s=SC){if(name==='itCapsule'){const c=rageIcon();ctx.drawImage(c,Math.round(x),Math.round(y),c.width*s,c.height*s);return}const r=OBJ[name];if(!r)return;ctx.drawImage(IMG.objects,r[0],r[1],r[2],r[3],Math.round(x),Math.round(y),r[2]*s,r[3]*s)}
+function spr(name,x,y,s=SC){if(name.startsWith('stairsD_')||name.startsWith('stairsU_')){const c=stairSprite(name[6],name.slice(8));ctx.imageSmoothingEnabled=false;ctx.drawImage(c,Math.round(x),Math.round(y),16*s,16*s);return}if(name==='itCapsule'){const c=rageIcon();ctx.drawImage(c,Math.round(x),Math.round(y),c.width*s,c.height*s);return}const r=OBJ[name];if(!r)return;ctx.drawImage(IMG.objects,r[0],r[1],r[2],r[3],Math.round(x),Math.round(y),r[2]*s,r[3]*s)}
 function tile(idx,x,y){const sx=(idx%16)*16,sy=Math.floor(idx/16)*16;ctx.drawImage(IMG.tiles,sx,sy,16,16,Math.round(x),Math.round(y),TS,TS)}
 function monImg(sp,x,y,size,flip=false,alpha=1,sil=false,back=false){const im=(back&&IMG['monb_'+sp.img])||IMG['mon_'+sp.img];if(!im)return;ctx.save();ctx.imageSmoothingEnabled=true;ctx.globalAlpha=alpha;if(sil)ctx.filter='brightness(0)';
   if(flip){ctx.translate(x+size,y);ctx.scale(-1,1);ctx.drawImage(im,0,0,size,size)}else ctx.drawImage(im,x,y,size,size);ctx.restore();ctx.imageSmoothingEnabled=false}
@@ -1329,7 +1329,7 @@ mkHouse('lianH2','Haus der Kräuterfrau',['lianenheim',24,18],{id:'lh2',ch:'hexe
  m.fill(0,6,15,1,'O').fill(6,6,3,1,'1').fill(0,9,15,1,'O').fill(2,9,2,1,'2').fill(11,9,2,1,'2');
  m.put(13,11,'j').put(1,7,'j');
  m.fill(10,3,4,1,'O').put(10,2,'O').put(10,1,'O');
- m.warp(7,12,1,1,'filiale',3,9,'down').put(7,12,'M');
+ m.warp(7,12,1,1,'filiale',3,9,'down');m.deco('stairs',7,12);
  m.npc({id:'tr_fil3',ch:'grunt',x:4,y:11,dir:'right',sight:3,trainer:{name:'Syndikat-Techniker',team:[['Zapfli',22],['Funkling',23],['Schlickling',22]],money:760,intro:['Die Barrieren laufen mit Volts eigenem Strom. Ironisch, oder?'],next:['Funkling, lad dich auf!','Schlickling, verkleb die Schalter!'],post:'Zwei Hebel, zwei Stromkreise. Mehr verrate ich nicht.'}});
  m.npc({id:'tr_fil4',ch:'grunt',x:11,y:7,dir:'left',sight:3,trainer:{name:'Syndikat-Rüpel',team:[['Flatterling',23],['Nachtflügel',24]],money:780,intro:['Bis hierher und nicht weiter! Rhea will nicht gestört werden!'],next:['Nachtflügel, Schattenflug!'],post:'Rhea ist da hinten. Viel Glück. Du brauchst es.'}});
  m.npc({id:'rhea',ch:'rhea',x:7,y:3,dir:'down',run:'rhea'});
@@ -1611,7 +1611,7 @@ function loadMap(id,x,y,dir){const m=MAPS[id];G.surf=false;if(m.plates)m.lit=new
   if(m.hasMt===undefined)m.hasMt=m.cells.some(r=>r.some(isMt));
   world.map=m;G.map=id;G.x=x;G.y=y;if(dir)G.dir=dir;world.px=x*TS;world.py=y*TS;world.moving=null;
   world.npcs=m.npcs.filter(n=>!n.cond||n.cond()).filter(n=>!G.flags['gone_'+n.id]).map(n=>Object.assign({},n,{ox:n.x,oy:n.y,px:n.x*TS,py:n.y*TS,t:rnd(120)}));
-  if(typeof MUSIC_MAP!=='undefined'&&MUSIC_MAP[id])m.music=MUSIC_MAP[id];if(m.music)Audio_.play(m.music);
+  fixStairs(m);if(typeof MUSIC_MAP!=='undefined'&&MUSIC_MAP[id])m.music=MUSIC_MAP[id];if(m.music)Audio_.play(m.music);
   if(!m.indoor||id==='arena'){world.banner={t:m.name,until:performance.now()+2200}}netPos()}
 function npcAt(x,y){return world.npcs.find(n=>n.x===x&&n.y===y&&!n.hidden)}
 function itemAt(x,y){return world.map.items.find(i=>i.x===x&&i.y===y&&!G.flags[i.flag])}
@@ -1712,6 +1712,25 @@ function fern(g){const leaf=(x0,y0,dx,dy,n)=>{for(let k=0;k<n;k++){px(g,Math.rou
   leaf(8,15,-1.1,-1.3,7);leaf(8,15,1.1,-1.3,7);leaf(8,15,-1.6,-.5,6);leaf(8,15,1.6,-.5,6);leaf(8,15,0,-1.6,8);px(g,7,14,'#24562b',2,3);px(g,2,3,'#7ccf6e',1,1);px(g,13,4,'#7ccf6e',1,1)}
 const PSPR={'?':['stalag',stalag,16,24],'/':['cactus',cactus,16,24],'(':['fern',fern,16,18]};
 function drawPSpr(c,x,y,cx,cy){const d=PSPR[c];const cv=ptile('spr_'+d[0],d[1],d[2],d[3]);ctx.drawImage(cv,x*TS-cx,(y+1)*TS-d[3]*SC-cy,d[2]*SC,d[3]*SC)}
+// ---------- Treppen in Seitenansicht: nach unten (mit Tiefenschatten) / nach oben (ohne Schatten) ----------
+const STAIR_LEVEL={filiale:1,filiale2:0,bunker1:1,bunker2:0,tresor1:1,tresor2:0,aurora1:3,aurora2:2,aurora3:1,wwBaum1:2,wwBaum2:2,wurzelhoehle:1,urbaum1:3,urbaum2:2,urbaum3:1};
+const STAIR_PAL={metal:['#a9b3bf','#6f7987','#4a525c','#2fb8c4'],stone:['#d9c69a','#a8916a','#7a6648','#e8d8b0'],wood:['#d29a58','#a0703f','#6e4a26','#e8b878']};
+function stairPal(m){const st=m.style||'';if(st==='syn'||st==='volt'||st==='lab')return 'metal';if(st==='sand2'||st==='arena')return 'stone';return 'wood'}
+function stairSprite(kind,pal){const [hi,mid,lo,acc]=STAIR_PAL[pal];return ptile('stair2_'+kind+'_'+pal,g=>{const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+  if(kind==='D'){// Öffnung im Boden: Stufen fallen von links nach rechts in die Tiefe, Schatten nimmt zu
+    R(0,0,16,16,'#06080b');
+    for(let i=0;i<4;i++){const x0=i*4,ty=2+i*3;
+      for(let y=ty+1;y<16;y++){const d=(y-ty)+i*4;R(x0,y,4,1,d<3?mid:d<7?lo:d<11?'#2a2f37':'#15181d')}
+      R(x0,ty,4,1,i<2?hi:mid);R(x0,ty+1,1,1,i<2?mid:lo)}
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++)if(x+y>17&&(x+y)%2===0)R(x,y,1,1,'rgba(0,0,0,.5)');
+    R(0,0,16,1,hi);R(0,1,16,1,lo);R(15,1,1,15,'#101318');R(0,15,16,1,'#030405');R(1,0,3,1,acc)}
+  else{// Stufen steigen von links nach rechts auf, ohne Schatten
+    for(let i=0;i<4;i++){const x0=i*4,h=4+i*3,ty=16-h;R(x0,ty,4,h,mid);R(x0,ty,4,1,hi);R(x0,ty+1,1,h-1,hi);R(x0+3,ty+1,1,h-1,lo)}
+    R(0,15,16,1,lo);
+    for(let k=0;k<14;k++)R(k+1,Math.round(9-k*.62),1,1,acc);R(2,8,1,5,acc);R(8,5,1,5,acc);R(14,0,1,6,acc)}})}
+function fixStairs(m){if(m._stairs)return;m._stairs=1;for(const o of m.objs){if(o.s!=='stairs')continue;const w=m.warps.find(w=>w.x===o.x&&w.y===o.y);
+  const down=w&&STAIR_LEVEL[w.to]!==undefined&&STAIR_LEVEL[m.id]!==undefined?STAIR_LEVEL[w.to]<STAIR_LEVEL[m.id]:true;o.s='stairs'+(down?'D':'U')+'_'+stairPal(m);
+  if(!OBJ[o.s])OBJ[o.s]=OBJ.stairs}}
 // ---------- Smaragddschungel: echte Urwald-Grafiken (prozedural) ----------
 function jp(g,x,y,w,h,c){px(g,x,y,c,w,h)}
 function jblob(g,cx,cy,rx,ry,col){for(let y=-ry;y<=ry;y++){const w=Math.round(rx*Math.sqrt(Math.max(0,1-(y*y)/(ry*ry))));px(g,Math.round(cx-w),Math.round(cy+y),col,w*2+1,1)}}
