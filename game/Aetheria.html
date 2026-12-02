@@ -1776,6 +1776,7 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
   if(m.dark)drawDark(m,cx,cy);else if(m.fog)drawDark(m,cx,cy,'rgba(150,168,160,.88)',175);
   // Kristall-Glimmen ueber dem Gras (Atmosphaere)
   if(!m.indoor&&!m.dark){ctx.save();ctx.globalCompositeOperation='lighter';for(let k=0;k<14;k++){const t=world.anim/60+k*1.7;const x=((k*211+t*20)%(W+40))-20,y=((k*97)%H)+Math.sin(t)*20;ctx.fillStyle='rgba(122,242,230,'+(0.12+0.1*Math.sin(t*2))+')';ctx.fillRect(x,y,4,4)}ctx.restore()}
+  if(world.psnFlash){const a=1-(performance.now()-world.psnFlash)/380;if(a>0){ctx.fillStyle='rgba(150,60,190,'+(a*.42).toFixed(3)+')';ctx.fillRect(0,0,W,H)}else world.psnFlash=0}
   if(world.banner&&performance.now()<world.banner.until){const a=Math.min(1,(world.banner.until-performance.now())/400);ctx.globalAlpha=a;panel(20,18,Math.max(260,world.banner.t.length*14+60),56);txt(world.banner.t,44,55,24,'#f4f1e8');ctx.globalAlpha=1}}
 let darkCv=null;
 function drawDark(m,cx,cy,col,rad){if(!darkCv){darkCv=document.createElement('canvas');darkCv.width=W;darkCv.height=H}const d=darkCv.getContext('2d');
@@ -1803,7 +1804,9 @@ function tryMove(dir){const [dx,dy]=DIRV[dir];const nx=G.x+dx,ny=G.y+dy;G.dir=di
 function forceMove(dir,kind){const [dx,dy]=DIRV[dir];const nx=G.x+dx,ny=G.y+dy;const m=world.map;
   if(!m.in(nx,ny)||blocked(nx,ny,'player'))return false;world.moving={fx:G.x,fy:G.y,tx:nx,ty:ny,t:0,spd:kind==='slide'?.16:kind==='wind'?.14:.05,dir,slide:kind,from:cell(m,G.x,G.y),fx0:G.x,fy0:G.y};G.x=nx;G.y=ny;return true}
 function lastStep(){return world.lastMv}
-function stepDone(){const m=world.map;world.stepCount++;G.steps=(G.steps||0)+1;hortStep();safariStep();if(cell(m,G.x,G.y)==='&'){splashAt(world.px,world.py);if(Audio_.sfx)try{Audio_.sfx('sel')}catch(e){}}const mv=world.lastMv||{};
+// Gift außerhalb des Kampfes: alle 4 Schritte 1 KP, nie unter 1 KP; die Vergiftung bleibt bestehen
+function poisonStep(){if(G.steps%4)return;let hit=false;for(const mm of G.team)if(mm.status==='psn'&&mm.hp>1){mm.hp--;hit=true}if(hit){world.psnFlash=performance.now();try{Audio_.sfx('hit')}catch(e){}}}
+function stepDone(){const m=world.map;world.stepCount++;G.steps=(G.steps||0)+1;hortStep();safariStep();poisonStep();if(cell(m,G.x,G.y)==='&'){splashAt(world.px,world.py);if(Audio_.sfx)try{Audio_.sfx('sel')}catch(e){}}const mv=world.lastMv||{};
   if(m.plates&&cell(m,G.x,G.y)==='e'&&!G.flags.terraPlates){m.lit=m.lit||new Set();const k=G.x+','+G.y;
     if(m.lit.has(k)){m.lit.clear();Audio_.sfx('bump');world.banner={t:'Die Platten erlöschen wieder …',until:performance.now()+1800}}
     else{m.lit.add(k);Audio_.sfx('sel');if(crackOpen(m)){G.flags.terraPlates=1;Audio_.sfx('caught');world.banner={t:'Alle Platten leuchten – das Tor ist offen!',until:performance.now()+2600}}}}
