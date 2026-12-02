@@ -354,6 +354,8 @@ function bar(x,y,w,h,frac,col,bg='#20303a'){ctx.fillStyle=bg;rr(x,y,w,h,h/2);ctx
 function hpCol(f){return f>.5?'#5fd36a':f>.2?'#f2c832':'#e8503a'}
 let _rageIc=null;function rageIcon(){if(_rageIc)return _rageIc;const r=OBJ.itSphere,c=document.createElement('canvas');c.width=r[2];c.height=r[3];const g=c.getContext('2d');g.drawImage(IMG.objects,r[0],r[1],r[2],r[3],0,0,r[2],r[3]);
   try{const d=g.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const l=(p[i]+p[i+1]+p[i+2])/3;p[i]=Math.min(255,l*1.35+40);p[i+1]=l*.32;p[i+2]=l*.28}g.putImageData(d,0,0)}catch(e){}return _rageIc=c}
+function healSpot(id){const m=MAPS[id];const ok=(x,y)=>{const c=m&&cell(m,x,y);return c&&!SOLID.has(c)&&!m.npcs.some(n=>n.x===x&&n.y===y)};const n=m&&m.npcs.find(n=>n.run==='heal');if(n){for(const [x,y] of [[n.x,n.y+2],[n.x,n.y+1],[n.x-1,n.y+2],[n.x+1,n.y+2]])if(ok(x,y))return {map:id,x,y}}return {map:id,x:5,y:4}}
+function fixHeal(h){const m=MAPS[h.map];if(!m)return {map:'home',x:5,y:5};const c=cell(m,h.x,h.y);if(!c||SOLID.has(c)||m.npcs.some(n=>n.x===h.x&&n.y===h.y)){if(m.npcs.some(n=>n.run==='heal'))return healSpot(h.map)}return h}
 function shipSprite(){return ptile('shipAurora',(g,w,h)=>{const P=(x,y,c,ww=1,hh=1)=>{g.fillStyle=c;g.fillRect(x,y,ww,hh)};  P(18,4,'#3a2a1c',2,36);P(20,5,'#d8443a',8,3);P(20,8,'#b8322a',5,2);  P(51,4,'#1b2733',12,16);P(52,5,'#c8383a',10,14);P(52,5,'#22262c',10,4);P(52,12,'#f2f2f2',10,2);  P(69,10,'#1b2733',24,12);P(70,11,'#eef2f5',22,10);for(let i=0;i<4;i++)P(72+i*5,13,'#3b7bb8',4,4);P(68,9,'#5a6470',26,2);  P(29,20,'#1b2733',66,20);P(30,21,'#f4f6f8',64,18);P(30,21,'#d5dde4',64,2);  for(let i=0;i<8;i++){P(33+i*8,25,'#2f6aa3',5,5);P(33+i*8,25,'#7fb6e6',2,2)}  P(30,33,'#c9d2da',64,1);  P(4,38,'#8a5a32',104,3);P(4,37,'#1b2733',104,1);for(let x=6;x<106;x+=6)P(x,33,'#9aa6b2',1,4);P(4,33,'#9aa6b2',104,1);  for(let y=41;y<64;y++){const t=(y-41)/22;const x0=Math.round(10*t*t+ (y<48?(48-y)*.9:0));const x1=111-Math.round(4*t);    const col=y<51?'#f2f5f7':y<56?'#2c5d8a':'#7a2a2a';P(x0,y,col,x1-x0+1,1);P(x0,y,'#1b2733',1,1);P(x1,y,'#1b2733',1,1)}  P(6,41,'#1b2733',106,1);  for(let i=0;i<10;i++){const x=16+i*9;P(x,44,'#1b2733',4,4);P(x+1,45,'#7fb6e6',2,2)}  P(92,52,'#e8d27a',14,2);  P(49,48,'#2a1c10',14,16);P(50,48,'#a0703e',12,16);for(let y=50;y<64;y+=3)P(50,y,'#7a5228',12,1);P(49,46,'#c9c9c9',1,18);P(62,46,'#c9c9c9',1,18)},112,64)}
 function spr(name,x,y,s=SC){if(name==='shipAurora'){const c=shipSprite();ctx.imageSmoothingEnabled=false;ctx.drawImage(c,Math.round(x),Math.round(y),c.width*s,c.height*s);return}if(name.startsWith('stairsD_')||name.startsWith('stairsU_')){const c=stairSprite(name[6],name.slice(8));ctx.imageSmoothingEnabled=false;ctx.drawImage(c,Math.round(x),Math.round(y),16*s,16*s);return}if(name==='itCapsule'){const c=rageIcon();ctx.drawImage(c,Math.round(x),Math.round(y),c.width*s,c.height*s);return}const r=OBJ[name];if(!r)return;ctx.drawImage(IMG.objects,r[0],r[1],r[2],r[3],Math.round(x),Math.round(y),r[2]*s,r[3]*s)}
 function tile(idx,x,y){const sx=(idx%16)*16,sy=Math.floor(idx/16)*16;ctx.drawImage(IMG.tiles,sx,sy,16,16,Math.round(x),Math.round(y),TS,TS)}
@@ -1216,7 +1218,7 @@ mkHouse('klosterH2','Schriftenkammer',['kloster',21,17],{id:'kh2',ch:'monk',text
 
 // ---------------- WURZELKERN-HALLE (LIGA) ----------------
 (()=>{const m=interior('ligaLobby',13,11,'league','Wurzelkern-Halle – Vorhalle','league');m.wall='rock';
- m.obj('counterCenter',1,2,3,1,0,1).obj('healpod',3,0,2,2).obj('counterShop',9,2,2,1,0,1).obj('shopshelf',10,0,2,2).obj('statue',5,3,1,2).obj('statue',7,3,1,2);
+ m.obj('counterCenter',1,2,3,1,0,1).obj('healpod',3,0,2,2).obj('counterShop',9,2,2,1,0,1).obj('terminal',0,1,1,2).obj('shopshelf',10,0,2,2).obj('statue',5,3,1,2).obj('statue',7,3,1,2);
  m.deco('doorG',6,1);doorTo(m,6,1,'liga1',5,9,{cond:()=>G.flags.kael6,msg:'Kael versperrt dir den Weg. Rede zuerst mit ihm.'});
  m.warp(6,10,1,1,'route9',16,37,'down').put(6,10,'M');
  m.npc({id:'nurseL',ch:'nurse',x:2,y:2,dir:'down',run:'heal',over:1});m.npc({id:'clerkL',ch:'clerk',x:9,y:2,dir:'down',run:'shop',over:1});
@@ -1493,13 +1495,13 @@ const SAFARI_ENC={};
 (()=>{const m=interior('aurora2',18,9,'home','MS Aurora – Kabinengang','harbor');
  m.obj('bed',2,1,1,2).obj('bed',6,1,1,2).obj('bed',11,1,1,2).obj('bed',15,1,1,2).obj('table',3,5,2,2).obj('table',12,5,2,2);
  m.deco('stairs',1,7);m.warp(1,7,1,1,'aurora1',15,3,'down');
- m.deco('stairs',16,7);m.warp(16,7,1,1,'aurora3',16,2,'down');
+ m.deco('stairs',16,7);m.warp(16,7,1,1,'aurora3',16,3,'down');
  m.npc({id:'tr_ship2',ch:'swimmer',x:8,y:4,dir:'down',sight:2,trainer:{name:'Passagierin Elin',team:[['Mantari',27],['Muschelin',27]],money:900,intro:['Ich wollte doch nur eine ruhige Überfahrt!'],next:['Muschelin, schnapp zu!'],post:'Das entlaufene Animon? Es hat nach Fisch gerochen und ist nach unten gerannt.'}});
  m.npc({id:'tr_ship3',ch:'npcM',x:13,y:7,dir:'left',sight:2,trainer:{name:'Schiffskoch Fred',team:[['Grollbär',28],['Glutechse',27]],money:920,intro:['Wer hat meinen Fisch geklaut?! Warst DU das?'],next:['Glutechse, anbraten!'],post:'Ah, der kleine Dieb ist bestimmt im Laderaum. Da riecht alles nach Fisch.'}});
 })();
 (()=>{const m=interior('aurora3',18,10,'home','MS Aurora – Laderaum','harbor');
  for(const [x,y] of [[2,2],[3,2],[2,3],[6,2],[7,2],[6,5],[11,2],[12,2],[11,5],[12,5],[3,7],[4,7],[9,7],[14,5],[14,7],[15,7],[7,5]])m.put(x,y,'q');
- m.deco('stairs',16,1);m.warp(16,1,1,1,'aurora2',15,7,'down');
+ m.deco('stairs',16,2);m.warp(16,2,1,1,'aurora2',15,7,'down');
  m.npc({id:'tr_ship4',ch:'sailor',x:9,y:4,dir:'left',sight:3,trainer:{name:'Bootsmann Hinnerk',team:[['Panzerkrab',28],['Sturmmöwe',28]],money:940,intro:['Kein Zutritt zum Laderaum! Befehl vom Käpt\'n!','… Der Käpt\'n hat dich geschickt? Na und!'],next:['Sturmmöwe, Sturmflug!'],post:'Durchsuch ruhig die Kisten. Aber räum hinterher auf!'}});
 })();
 
@@ -2788,7 +2790,7 @@ async function trainerBattle(n,extra={}){const tr=n.trainer;
   await afterBattle(res);return res}
 async function afterBattle(res){
   if(res==='lose'){Audio_.play('lab',true);await say('Du hast keine kampffähigen Animon mehr … Alles wird schwarz.');await fadeOut(500);
-    G.money=Math.floor(G.money/2);G.team.forEach(healMon);const h=G.lastHeal||{map:'home',x:5,y:5};loadMap(h.map,h.x,h.y,'down');await fadeIn(500);await say('Deine Animon wurden versorgt. Ruh dich aus und versuch es noch einmal.');return}
+    G.money=Math.floor(G.money/2);G.team.forEach(healMon);const h=fixHeal(G.lastHeal||{map:'home',x:5,y:5});loadMap(h.map,h.x,h.y,'down');await fadeIn(500);await say('Deine Animon wurden versorgt. Ruh dich aus und versuch es noch einmal.');return}
   for(const m of G.team){if(m.pendingEvo&&m.hp>0)await evoScene(m)}
   if(world.map&&world.map.music)Audio_.play(world.map.music,true)}
 function evoScene(m){return new Promise(res=>{const from=SP[m.sp],to=SP[m.pendingEvo];let t=0;let done=false;
@@ -3220,7 +3222,7 @@ const SCRIPTS={
    await say('Ein Kernsplitter, der auf dein Animon reagiert? Unglaublich … Das bedeutet, die Kerne „hören“ uns. Nutze den Resonanz-Ausbruch weise.','Prof. Vance')},
  async heal(){const c=await ask('Willkommen im Resonanz-Zentrum! Sollen wir deine Animon mit Kristallenergie heilen?',['Ja, bitte','Nein, danke'],'Pflegerin Nia',1);
    if(c!==0){await say('Komm jederzeit wieder!','Pflegerin Nia');return}
-   await fadeOut(250);G.team.forEach(healMon);Audio_.sfx('heal');G.lastHeal={map:world.map.id,x:5,y:4};await wait(500);await fadeIn(250);await say('Deine Animon sind wieder topfit. Bis bald!','Pflegerin Nia')},
+   await fadeOut(250);G.team.forEach(healMon);Audio_.sfx('heal');G.lastHeal=healSpot(world.map.id);await wait(500);await fadeIn(250);await say('Deine Animon sind wieder topfit. Bis bald!','Pflegerin Nia')},
  async shop(){await say('Willkommen! Was darf es sein?','Verkäufer');await openShop()},
  async tradeTip(){await say('In den Kristallschluchten soll es ein Animon geben, das selbst ein Kristall ist. Kristallit nennen es die Forscher.','Bewohnerin')},
  async gruntScene(){
@@ -4512,7 +4514,7 @@ MAPS.zenit.npc({id:'solKael3',ch:'kael',x:16,y:3,dir:'down',cond:()=>badges2().l
 // Sonnenliga: Vorhalle, vier Hallen, Thronsaal
 (()=>{const t=MAPS.sonnenliga;t.bld('leagueGate',13,1,['solLigaLobby',6,9]);t.warps.filter(w=>w.to==='solLigaLobby').forEach(w=>{w.cond=()=>badges2().length>=8;w.msg='Die Tore der Sonnenliga öffnen sich nur für Trainer mit acht Sonnen-Siegeln.'});
  const m=solInterior('solLigaLobby',13,11,'league','Sonnenliga – Vorhalle','league');m.wall='rock';
- m.obj('counterCenter',1,2,3,1,0,1).obj('healpod',3,0,2,2).obj('counterShop',9,2,2,1,0,1).obj('shopshelf',10,0,2,2).obj('statue',5,3,1,2).obj('statue',7,3,1,2);
+ m.obj('counterCenter',1,2,3,1,0,1).obj('healpod',3,0,2,2).obj('counterShop',9,2,2,1,0,1).obj('terminal',0,1,1,2).obj('shopshelf',10,0,2,2).obj('statue',5,3,1,2).obj('statue',7,3,1,2);
  m.deco('doorG',6,1);doorTo(m,6,1,'solLiga1',5,9,{});
  m.warp(6,10,1,1,'sonnenliga',15,6,'down').put(6,10,'M');
  m.npc({id:'nurseSL',ch:'nurse',x:2,y:2,dir:'down',run:'heal',over:1});m.npc({id:'clerkSL',ch:'clerk',x:9,y:2,dir:'down',run:'shop',over:1});
