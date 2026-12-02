@@ -1145,7 +1145,7 @@ mkHouse('nordLab','Eisbohrlabor',['nordkap',10,18],{id:'nh3',ch:'scientist',run:
  m.fill(14,0,2,2,'Z');m.fill(2,2,1,18,'Z');
  m.path([[5,8],[5,8]],1,'#').path([[10,8],[11,8]],1,'#').path([[20,8],[20,8]],1,'#').path([[5,17],[5,18]],1,'#').path([[21,17],[21,18]],1,'#').path([[5,18],[21,18]],1,'#');
  [[12,12],[17,12],[9,15],[26,15],[26,5],[8,19],[24,19]].forEach(([x,y])=>m.put(x,y,'U'));
- [[25,3],[3,17]].forEach(([x,y])=>m.tree(x,y,'t'));
+ [[25,3],[10,17]].forEach(([x,y])=>m.tree(x,y,'t'));
  m.sign(16,12,'Gipfelkloster Aether\nDem Himmel am nächsten').sign(24,8,'Arena des Klosters\nLeiter: Draco – Typ: rein Drache');
  m.npc({id:'kl_1',ch:'monk',x:8,y:11,wander:1,text:'Man sagt, von hier oben könne man an klaren Tagen die Hängebrücken von Utopia sehen.'});
  m.npc({id:'kl_2',ch:'monk',x:22,y:11,wander:1,text:'Draco hat seine Drachen nie gefangen. Sie sind ihm gefolgt, weil sie es wollten.'});
@@ -1185,13 +1185,13 @@ mkHouse('klosterH2','Schriftenkammer',['kloster',21,17],{id:'kh2',ch:'monk',text
 (()=>{const m=newMap('route9',36,40,{name:'Route 12 – Wurzelpfad',music:'route',bg:'forest',
   enc:{rate:.12,list:[['Silvarok',2,37,38],['Rankwolf',10,36,38],['Hainhirsch',14,36,38],['Imkara',14,36,37],['Grollbär',12,36,38],['Nachtflügel',12,36,37],['Dornigel',12,36,37],['Bröckor',12,36,38],['Lindrako',6,37,38],['Kristallit',6,36,38]]}});
  border(m,'T',[[0,2,2,2]]);
- m.path([[0,2],[10,2]]).path([[10,2],[10,14]]).path([[10,14],[24,14]]).path([[24,14],[24,26]]).path([[8,26],[24,26]]).path([[8,26],[8,37]]).path([[8,37],[17,37]],1);
+ m.path([[0,2],[10,2]]).path([[10,2],[10,14]]).path([[10,14],[24,14]]).path([[24,14],[24,26]]).path([[8,26],[24,26]]).path([[8,26],[8,37]]).path([[8,35],[17,35]],1);
  m.fill(3,6,5,6,'"').fill(14,4,8,6,'"').fill(27,10,5,10,'"').fill(12,18,9,5,'"').fill(3,28,4,5,'"').fill(20,29,10,6,'"');
- m.trees(13,10,8,2).trees(26,4,8,4,'Q').trees(2,14,6,4).trees(26,22,8,4).trees(12,28,4,4,'Q');
+ m.trees(13,10,8,2).trees(26,4,8,4,'Q').trees(2,14,6,4).trees(26,22,8,4).trees(10,28,4,4,'Q');
  [[12,16],[22,8],[5,24],[28,28],[30,36],[4,36]].forEach(([x,y])=>m.put(x,y,'C'));
- [[18,16],[9,20],[27,20],[11,31],[22,36]].forEach(([x,y])=>m.put(x,y,'c'));
+ [[18,16],[9,20],[27,20],[11,33],[22,36]].forEach(([x,y])=>m.put(x,y,'c'));
  m.obj('caveEntrance',22,23,3,3);doorTo(m,23,25,'kernhoehle',7,12,{cond:()=>G.flags.raid,msg:'Kristallwurzeln versperren den Eingang. Sie pulsieren unruhig.'});
- m.bld('leagueGate',14,32,['ligaLobby',6,9]);
+ m.bld('leagueGate',14,30,['ligaLobby',6,9]);
  m.warps.filter(w=>w.to==='ligaLobby').forEach(w=>{w.cond=()=>G.flags.kern;w.msg='Das Tor der Wurzelkern-Halle ist verschlossen. Von drinnen hört man ein tiefes, unruhiges Brummen.'});
  m.item(4,8,'Top-Trank').item(30,12,'Ultra-Sphäre',3).item(4,30,'Hypertrank',2).item(28,33,'Top-Trank');
  m.sign(6,3,'Route 12 – Wurzelpfad\nSüden: Wurzelkern-Halle (Liga)');
@@ -1221,7 +1221,7 @@ mkHouse('klosterH2','Schriftenkammer',['kloster',21,17],{id:'kh2',ch:'monk',text
 (()=>{const m=interior('ligaLobby',13,11,'league','Wurzelkern-Halle – Vorhalle','league');m.wall='rock';
  m.obj('counterCenter',1,2,3,1,0,1).obj('healpod',3,0,2,2).obj('counterShop',9,2,2,1,0,1).obj('terminal',0,1,1,2).obj('shopshelf',10,0,2,2).obj('statue',5,3,1,2).obj('statue',7,3,1,2);
  m.deco('doorG',6,1);doorTo(m,6,1,'liga1',5,9,{cond:()=>G.flags.kael6,msg:'Kael versperrt dir den Weg. Rede zuerst mit ihm.'});
- m.warp(6,10,1,1,'route9',16,37,'down').put(6,10,'M');
+ m.warp(6,10,1,1,'route9',16,35,'down').put(6,10,'M');
  m.npc({id:'nurseL',ch:'nurse',x:2,y:2,dir:'down',run:'heal',over:1});m.npc({id:'clerkL',ch:'clerk',x:9,y:2,dir:'down',run:'shop',over:1});
  m.npc({id:'kael6',ch:'kael',x:6,y:3,dir:'down',cond:()=>!G.flags.kael6,run:'kael6'});
 })();
@@ -1626,7 +1626,11 @@ function groundTile(m,x,y,c){const t=TIDX;
     default:{if(m.indoor)return t[FLOOR[m.style]||'floor_wood'];if(OBJCHARS.has(c)){for(const [dx,dy] of [[-1,0],[1,0],[0,1],[0,-1]]){const n=cell(m,x+dx,y+dy);if(';:k$.*+%pzyshi'.includes(n)&&n!==' ')return groundTile(m,x,y,n==='*'||n==='+'||n==='%'?'.':n)}if(m.ground!=='.')return groundTile(m,x,y,m.ground)}if(m.ground==='p'&&c==='X')return t.blossom;const h=hsh(x,y)%13;return t[h===0?'grass3':'grass'+(h%3)]}
   }}
 
-function loadMap(id,x,y,dir){const m=MAPS[id];G.surf=false;if(m.plates)m.lit=new Set();if(m.crumbled){m.crumbled.forEach(([a,b])=>m.cells[b][a]='e');m.crumbled=[]}for(const k in G.flags){if(k.startsWith('rm_'+id+'_')){const [a,b]=k.slice(4+id.length).split('_').map(Number);if(m.in(a,b))m.cells[b][a]=m.ground}}
+function doorWaterFix(m){if(m._dwf||m.indoor)return;m._dwf=1;
+  if(m.id==='mangrovia'){m.fill(22,21,8,3,'.');m.put(29,20,'.')}
+  for(const w of m.warps){if(!w.door)continue;const fx=w.x,fy=w.y+1;if(cell(m,fx,fy)!=='~')continue;let y=fy;while(cell(m,fx,y)==='~'&&y<fy+6)y++;const end=cell(m,fx,y);
+    const ch=end&&!SOLID.has(end)?'B':(m.ground||'.');for(let k=fy;k<y;k++)m.cells[k][fx]=ch}}
+function loadMap(id,x,y,dir){const m=MAPS[id];doorWaterFix(m);G.surf=false;if(m.plates)m.lit=new Set();if(m.crumbled){m.crumbled.forEach(([a,b])=>m.cells[b][a]='e');m.crumbled=[]}for(const k in G.flags){if(k.startsWith('rm_'+id+'_')){const [a,b]=k.slice(4+id.length).split('_').map(Number);if(m.in(a,b))m.cells[b][a]=m.ground}}
   if(m.hasMt===undefined)m.hasMt=m.cells.some(r=>r.some(isMt));
   world.map=m;G.map=id;G.x=x;G.y=y;if(dir)G.dir=dir;world.px=x*TS;world.py=y*TS;world.moving=null;
   world.npcs=m.npcs.filter(n=>!n.cond||n.cond()).filter(n=>!G.flags['gone_'+n.id]).map(n=>Object.assign({},n,{ox:n.x,oy:n.y,px:n.x*TS,py:n.y*TS,t:rnd(120)}));
@@ -1864,7 +1868,7 @@ function drawBiome(m,cx,cy){
   if(m.heat){ctx.fillStyle='rgba(255,170,60,.08)';ctx.fillRect(0,0,W,H)}
   if(m.under){ctx.fillStyle='rgba(10,60,120,.38)';ctx.fillRect(0,0,W,H);ctx.save();ctx.globalCompositeOperation='lighter';
     for(let k=0;k<6;k++){const t=world.anim/70+k*1.3;ctx.fillStyle='rgba(140,220,255,'+(0.05+0.03*Math.sin(t))+')';ctx.beginPath();const x=(k*173+Math.sin(t)*30)%W;ctx.moveTo(x,0);ctx.lineTo(x+40,0);ctx.lineTo(x+110,H);ctx.lineTo(x+70,H);ctx.fill()}
-    for(let k=0;k<18;k++){const t=(world.anim*.6+k*53)%(H+40);ctx.strokeStyle='rgba(200,240,255,.45)';ctx.beginPath();ctx.arc((k*97+Math.sin((world.anim+k*30)/25)*10)%W,H-t,2+(k%3),0,7);ctx.stroke()}ctx.restore()}
+    for(let k=0;k<18;k++){const t=(world.anim*.6+k*53)%(H+40);ctx.strokeStyle='rgba(200,240,255,.45)';ctx.beginPath();ctx.arc((k*97+Math.sin((world.anim+k*30)/25)*10)%W,H-t,2+(k%3),0,7);ctx.stroke()}for(const d of (m.dives||[])){const x=d.x*TS-cx,y=d.y*TS-cy,w=(d.w||1)*TS,h=(d.h||1)*TS;if(x>W||y>H||x+w<0||y+h<0)continue;const t=world.anim/20;const g=ctx.createLinearGradient(0,y-TS*2,0,y+h);g.addColorStop(0,'rgba(190,245,255,0)');g.addColorStop(1,'rgba(190,245,255,'+(0.22+0.08*Math.sin(t))+')');ctx.fillStyle=g;ctx.fillRect(x-6,y-TS*2,w+12,h+TS*2);ctx.fillStyle='rgba(200,250,255,'+(0.34+0.12*Math.sin(t))+')';ctx.fillRect(x+3,y+3,w-6,h-6);ctx.strokeStyle='rgba(235,255,255,'+(0.6+0.3*Math.sin(t*1.3))+')';ctx.lineWidth=3;ctx.strokeRect(x+4,y+4,w-8,h-8);ctx.lineWidth=2;for(let k=0;k<Math.max(3,d.w*d.h);k++){const px=x+((k*53+world.anim*.7)%w),py=y+((k*31)%h)+Math.sin(t+k)*4;ctx.strokeStyle='rgba(255,255,255,'+(0.35+0.3*Math.sin(t*2+k))+')';ctx.beginPath();ctx.moveTo(px-8,py);ctx.quadraticCurveTo(px,py-5,px+8,py);ctx.stroke()}}ctx.restore()}
   if(m.dripping){for(let k=0;k<5;k++){const t=(world.anim+k*47)%90;const x=((k*211)%W),y=t*6;ctx.fillStyle='rgba(170,200,230,.7)';if(t<60)ctx.fillRect(x,y,2,6)}}}
 // Spieler unter Wasser: auf seinem Animon, umgeben von einer Luftblase
 function drawDiver(sx,sy){const b=Math.sin(world.anim/14)*3;
@@ -4392,7 +4396,7 @@ solTown('salzbruck','Salzbrück',{ground:'ä',tree:'A',houses:3,houseBld:'outpos
   gym:{title:'Arena von Salzbrück',leader:'Brisa',female:1,ch:'monk',badge:'Faust',ob:'r',bgB:'gymsand',need:0,bld:'arenaTerra',style:'sand2',
     trainers:[{name:'Boxer Tom',ch:'punk',team:[['Boxbeutel',11]]},{name:'Ringerin Jule',ch:'npcF',team:[['Boxbeutel',10],['Dattelmaus',11]]}],
     team:[['Boxbeutel',12],['Salzkrebs',12],['Boxbeutel',14]],intro:['Ich bin Brisa. In Salzbrück zählt, was du aushältst.','Salz brennt in jeder Wunde – meine Fäuste auch!']},
-  npcs:[{id:'sz_1',ch:'worker',x:6,y:20,wander:1,text:'Unser Salz wird bis nach Veldora verschifft. Brisa trainiert in der Arena mit Salzsäcken als Gewichten!'}]});
+  npcs:[{id:'sz_1',ch:'worker',x:7,y:21,wander:1,text:'Unser Salz wird bis nach Veldora verschifft. Brisa trainiert in der Arena mit Salzsäcken als Gewichten!'}]});
 solRoute('route15','Route 15 – Salzsee-Ebene',{ground:'ä',tree:'A',enc:E.r15,tlv:10,trainers:3,water:[[16,14,8,6,'~']],decoCh:['r','r','b'],items:['Supertrank','Gegengift'],w:30,h:46});
 // 3 Mangrovia – Arena 2 (Käfer)
 solTown('mangrovia','Mangrovia',{tree:'Q',houses:3,houseBld:'houseStilt',jungle:1,water:[[2,14,8,6,'~'],[22,20,8,4,'~']],decoCh:['Ö','(','a'],signTxt:'Stelzenstadt in den Mangroven',
