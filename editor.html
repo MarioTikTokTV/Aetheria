@@ -71,7 +71,7 @@ kbd{background:#1d3d45;border-radius:3px;padding:0 4px;font-size:11px}
 </div>
 <div id="modal"><div class="box" id="mbox"></div></div>
 <div id="testWrap" style="position:fixed;inset:0;background:#000;display:none;z-index:20;align-items:center;justify-content:center">
- <iframe id="gameFrame" src="game/Aetheria.html" style="position:absolute;left:-10000px;top:0;width:960px;height:540px;border:0" tabindex="0"></iframe>
+ <iframe id="gameFrame" src="game/Zephira.html" style="position:absolute;left:-10000px;top:0;width:960px;height:540px;border:0" tabindex="0"></iframe>
  <div id="testBar" style="position:absolute;top:8px;right:10px;display:none;gap:8px;z-index:21"><span class="hint" style="align-self:center">Testmodus – Spielstand wird nicht gespeichert</span><button id="bStop" style="background:#7a2b2b">✕ Test beenden (F2)</button></div>
 </div>
 <input type="file" id="fileIn" accept=".json" style="display:none">
@@ -509,7 +509,7 @@ function startTest(){if(!engineOK){alert('Testen geht nur in der Online-Version 
 let testFit=null;function f2Handler(e){if(e.key==='F2'){e.preventDefault();stopTest()}}
 function stopTest(){if(!testing)return;testing=false;$('#testWrap').style.display='none';$('#testBar').style.display='none';if(testFit)removeEventListener('resize',testFit);
   Object.assign(FR.style,{left:'-10000px',top:'0',transform:'none'});engineOK=false;engineState('Spiel wird neu geladen …',false);try{GZ.Audio_.setVol(0)}catch(e){}
-  FR.src='game/Aetheria.html?r='+Date.now();draw()}
+  FR.src='game/Zephira.html?r='+Date.now();draw()}
 $('#bTest').onclick=startTest;$('#bGen').onclick=openGen;$('#bStop').onclick=stopTest;
 
 // ---------- rechtes Panel ----------
@@ -645,7 +645,7 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='
 (async()=>{try{const a=localStorage.getItem('zephira_editor_auto');if(a)M=legacyAuto(JSON.parse(a))}catch(e){M=blank()}
   try{dirHandle=await kvGet('dir');if(dirHandle){$('#bDir').textContent='📁 '+dirHandle.name;$('#bDir').classList.add('on')}}catch(e){}
   buildPal();refreshRight();resize();setZoom(.5);centerCam();draw();status();
-  if(location.protocol==='file:')engineState('Lokal geöffnet: einfache Vorschau. Für Spielgrafik & Testen: mariotiktoktv.github.io/Aetheria/editor.html',false)})();
+  if(location.protocol==='file:')engineState('Lokal geöffnet: einfache Vorschau. Für Spielgrafik & Testen: mariotiktoktv.github.io/Zephira/editor.html',false)})();
 function legacyAuto(a){// Autospeicherstand: interne Struktur (rows+deco als Arrays)
   const b=blank({w:a.w,h:a.h,ground:a.ground});const m=Object.assign(b,a);if(!a.deco)m.deco=grid(a.w,a.h,'');if(!m.test)m.test=b.test;return m}
 
