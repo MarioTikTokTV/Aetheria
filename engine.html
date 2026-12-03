@@ -1921,7 +1921,7 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
     draws.push({y:objFlat(m,o,r)?-1e9:bottom+(o.deco?2:0)-(o.bld?1:0),f:()=>{const X=o.x*TS-cx,Y=o.bld?(o.y+o.h)*TS-r[3]*SC-cy:o.y*TS-cy;const pm=o.s==='pedestal'&&G.flags&&G.flags['ped_'+m.id];if(pm)drawPedestal(r,X,Y,pm);else spr(o.s,X,Y)}})}
   if(m.shimmer&&(!m.shimmer[2]||m.shimmer[2]())){const [sx,sy]=m.shimmer;draws.push({y:(sy+1)*TS-3,f:()=>{const t=world.anim/8,X=sx*TS-cx+TS/2,Y=sy*TS-cy+TS/2;ctx.save();ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(X,Y,2,X,Y,TS*1.25);const hue=(t*12)%360;g.addColorStop(0,`hsla(${hue},90%,85%,.85)`);g.addColorStop(.5,`hsla(${(hue+60)%360},90%,70%,.35)`);g.addColorStop(1,'rgba(255,255,255,0)');ctx.globalAlpha=1;ctx.fillStyle=g;ctx.beginPath();ctx.arc(X,Y,TS*(1.1+.15*Math.sin(t)),0,Math.PI*2);ctx.fill();ctx.fill();for(let r=0;r<2;r++){const ph=((t*.25)+r*.5)%1;ctx.globalAlpha=1-ph;ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(X,Y+TS*.2,TS*(.15+.45*ph),TS*(.07+.22*ph),0,0,Math.PI*2);ctx.stroke()}for(let k=0;k<6;k++){const a=t*.6+k*1.047,r=TS*(.35+.08*Math.sin(t+k));ctx.globalAlpha=.6+.4*Math.sin(t*2+k);ctx.fillStyle=k%2?'#ffffff':`hsl(${(hue+k*40)%360},100%,80%)`;const px=Math.round(X+Math.cos(a)*r),py=Math.round(Y+Math.sin(a)*r*.6);ctx.fillRect(px-3,py-3,6,6)}ctx.restore()}})}
   for(const it of m.items){if(G.flags[it.flag])continue;draws.push({y:(it.y+1)*TS-2,f:()=>{const b=Math.sin(world.anim/12)*2;spr('itSphere',it.x*TS-cx,it.y*TS-cy+b)}})}
-  for(const n of world.npcs){if(n.hidden)continue;draws.push({y:n.py+TS,f:()=>{const fr=n.walk?(Math.floor(n.walk*2)%2?1:2):0;charSprite(n.ch,n.dir,fr,n.px-cx,n.py+TS-24*SC-cy+2);if(n.bang)bang(n.px-cx+TS/2,n.py-cy-36)}})}
+  for(const n of world.npcs){if(n.hidden)continue;draws.push({y:n.py+TS,f:()=>{const fr=n.walk?(Math.floor(n.walk*2)%2?1:2):0;charSprite(n.ch,n.dir,fr,n.px-cx,n.py+TS-24*SC-cy+2);grassCover(m,'n'+(n.id||''),n.px,n.py,cx,cy);if(n.bang)bang(n.px-cx+TS/2,n.py-cy-36)}})}
   const pf=world.moving&&!world.moving.slide?(Math.floor(world.moving.t*2)%2?1:2):0;
   const hop=world.moving&&world.moving.hop?-Math.sin(world.moving.t*Math.PI)*30:0;
   // Beim Betreten von Türen, Eingängen, Treppen und Warps liegt die Spielfigur immer ganz oben
@@ -1929,7 +1929,7 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
   const ptx=[Math.floor(world.px/TS),Math.ceil(world.px/TS)],pty=[Math.floor(world.py/TS),Math.ceil(world.py/TS)];
   const pTop=onEntry(G.x,G.y)||ptx.some(x=>pty.some(y=>onEntry(x,y)))||(world.lock>0&&world.fade>0);
   if(!world.hidePlayer)draws.push({y:pTop?1e9:world.py+TS,f:()=>{if(m.under){drawDiver(world.px-cx,world.py-cy);return}if(G.surf){spr('raft',world.px-cx-12,world.py-cy+18+Math.sin(world.anim/10)*2)}charSprite(G.look||'player',G.dir,G.surf?0:pf,world.px-cx,world.py+TS-24*SC-cy+2+hop-(G.surf?8:0));
-    if(cell(m,G.x,G.y)==='"'&&!world.moving){const _tc=tallFor(m,G.x,G.y);if(_tc)ctx.drawImage(_tc,0,9+OVL_UP,16,7,G.x*TS-cx,G.y*TS-cy+27,TS,21)}}});
+    if(!m.under&&!G.surf)grassCover(m,'P',world.px,world.py,cx,cy);}});
   netDraws(draws,cx,cy,m);
   draws.sort((a,b)=>a.y-b.y).forEach(d=>d.f());if(world.noFx)return;drawSplash(cx,cy);drawBiome(m,cx,cy);drawRain(m);netHud()
   if(m.dark)drawDark(m,cx,cy);else if(m.fog)drawDark(m,cx,cy,'rgba(150,168,160,.88)',175);
@@ -5205,7 +5205,7 @@ function zmapBuild(o,opt={}){
 // Hohes Gras und Blumen sind keine vollen Kacheln mehr: darunter liegt immer der echte Untergrund
 // (Bodenebene oder Umgebung), darüber transparente Halme/Blüten. Ränder von Gras-Feldern fransen aus,
 // jede Kachel hat Varianten, Halme ragen leicht über die Kachel hinaus und wiegen sich im Wind.
-const OVL_CH='"*+%p';const _ovc={};const OVL_UP=4;
+const OVL_CH='"*+%p';const _ovc={};const OVL_UP=8;
 function ovlHash(a,b,c){let h=(a*374761393+b*668265263+(c||0)*2246822519)>>>0;h=(h^(h>>>13))*1274126177>>>0;return (h^(h>>>16))>>>0}
 function ovlUnder(m,x,y){const bad=k=>!k||OVL_CH.includes(k)||PATHC.includes(k)||OBJCHARS.has(k)||SOLID.has(k)||'OWwvHXM eF123<>[]B&lI~4^Yß'.includes(k)||(typeof FOREST!=='undefined'&&FOREST[k]);
   if(m.base){const b=m.base[y]&&m.base[y][x];if(!bad(b))return b}
@@ -5229,40 +5229,56 @@ function tallPal(key){const k='pal_'+key;if(_ovc[k])return _ovc[k];
 function tallCanvas(key,mask,variant,frame){const ck=key+'_'+mask+'_'+variant+'_'+frame;if(_ovc[ck])return _ovc[ck];const P=tallPal(key);if(!P)return null;
   const c=document.createElement('canvas');c.width=16;c.height=16+OVL_UP;const g=c.getContext('2d');const U=OVL_UP;
   const rnd=prng(ovlHash(mask+1,variant+7,key.length*31));const N=mask&1,E=mask&2,S=mask&4,Wm=mask&8;
-  // Abstand zum offenen Rand; Ecken mit zwei offenen Seiten werden rund (Radius 6)
+  // Abstand zum offenen Rand; Ecken mit zwei offenen Seiten werden rund (Radius 6). Zu Nachbarn mit hohem Gras gibt es keinen Rand (nahtlos).
   const R=6;const edge=(i,j)=>{const dW=Wm?99:i+.5,dE=E?99:15.5-i,dN=N?99:j+.5,dS=S?99:15.5-j;let d=Math.min(dW,dE,dN,dS);
     const cx=Math.min(dW,dE),cy=Math.min(dN,dS);if(cx<R&&cy<R){const q=R-Math.hypot(R-cx,R-cy);if(q<d)d=q}return d};
   const nz=[];for(let p=0;p<256;p++)nz.push(rnd());
   const cn=[];for(let p=0;p<81;p++)cn.push(rnd());const cg=(a,b)=>cn[Math.max(0,Math.min(8,b))*9+Math.max(0,Math.min(8,a))];
   const sm=(i,j)=>{const u=i/2,v=j/2,a=Math.floor(u),b=Math.floor(v),fu=u-a,fv=v-b;return (cg(a,b)*(1-fu)+cg(a+1,b)*fu)*(1-fv)+(cg(a,b+1)*(1-fu)+cg(a+1,b+1)*fu)*fv*.85+nz[j*16+i]*.15};
   const inside=(i,j,b)=>edge(i,j)>b+sm(i,j)*4.2;
-  // dichter Grund (nur im Inneren, Rand franst unregelmäßig aus)
+  // dichter Grund: im Inneren durchgehend gleiche Farbe (keine Kachelkanten), am Rand ausfransend
   if(P.dense){g.fillStyle=P.base;for(let j=0;j<16;j++)for(let i=0;i<16;i++)if(inside(i,j,1.2))g.fillRect(i,j+U,1,1);
     g.fillStyle='rgba(20,50,35,.16)';for(let j=0;j<16;j++)for(let i=0;i<16;i++)if(!inside(i,j,1.2)&&inside(i,j,.2))g.fillRect(i,j+U,1,1)}
-  // Halme in drei Reihen (hinten, Mitte, vorne) – vorne zuletzt
-  const rows=P.dense?[4,10,15]:[7,14];const sway=frame?1:0;
-  for(const by0 of rows){let x=rnd()*2;while(x<16){const i=Math.floor(x);const by=by0-(by0>=15?Math.floor(rnd()*(S?3:5)):Math.floor(rnd()*2));x+=P.dense?1.35+rnd()*1.1:2.2+rnd()*2.2;
-      if(edge(i,by)<=(P.dense?.6:1)+sm(i,Math.min(15,by))*4.2+rnd()*1.6)continue;
-      const e=edge(i,by);let h=Math.round((P.dense?6:5)+rnd()*4);if(e<3)h=Math.max(3,Math.round(h*(.45+e*.18)));
-      const lean=rnd()<.5?-1:1;const wide=rnd()<.45;
-      for(let k=0;k<h;k++){const yy=by-k+U;if(yy<0)break;const t=k/h;const off=(t>.55?lean:0)+(t>.75&&sway?lean:0);const xx=i+off;if(xx<0||xx>15)continue;
-        const col=k===h-1?(P.spark&&rnd()<.08?P.spark:P.tip):t>.6?P.light:(t>.25||e<3)?P.mid:P.dark;
-        g.fillStyle=col;g.fillRect(xx,yy,1,1);
-        if(wide&&k<h-2&&xx+1<=15){g.fillStyle=t>.5?P.mid:P.dark;g.fillRect(xx+1,yy,1,1)}}
-      // Schatten am Fuß des Halms
-      if(by<=15&&e>2.5){g.fillStyle=P.dense?P.dark:'rgba(15,40,28,.25)';g.fillRect(i,by+U,wide?2:1,1)}}}
+  // Halme frei verteilt (keine festen Reihen), von hinten nach vorne gezeichnet; hohe Halme ragen in die Kachel darüber
+  const n=P.dense?30:12;const bl=[];for(let k=0;k<n;k++)bl.push({i:Math.floor(rnd()*16),by:2+Math.floor(rnd()*14),r1:rnd(),r2:rnd(),r3:rnd(),r4:rnd(),r5:rnd()});
+  bl.sort((a,b)=>a.by-b.by);const sway=frame?1:0;
+  for(const b of bl){const {i,by}=b;const e=edge(i,by);if(e<=(P.dense?.6:1)+sm(i,by)*4.2+b.r1*1.6)continue;
+    let h=Math.round((P.dense?6:5)+b.r2*5);if(e<3)h=Math.max(3,Math.round(h*(.45+e*.18)));
+    const lean=b.r3<.5?-1:1;const wide=b.r4<.45;
+    for(let k=0;k<h;k++){const yy=by-k+U;if(yy<0)break;const t=k/h;const off=(t>.55?lean:0)+(t>.75&&sway?lean:0);const xx=i+off;if(xx<0||xx>15)continue;
+      const col=k===h-1?(P.spark&&b.r5<.08?P.spark:P.tip):t>.6?P.light:(t>.25||e<3)?P.mid:P.dark;
+      g.fillStyle=col;g.fillRect(xx,yy,1,1);
+      if(wide&&k<h-2&&xx+1<=15){g.fillStyle=t>.5?P.mid:P.dark;g.fillRect(xx+1,yy,1,1)}}
+    if(e>2.5){g.fillStyle=P.dense?P.dark:'rgba(15,40,28,.25)';g.fillRect(i,by+U,wide?2:1,1)}}
   return _ovc[ck]=c}
 function tallKey(m){return ({ash:'tallA',sand:'tallS',snow:'tallW',bog:'tallB'}[m.tall]||'tall')}
 function tallMask(m,x,y){const t=(i,j)=>!m.in(i,j)||cell(m,i,j)==='"';return (t(x,y-1)?1:0)|(t(x+1,y)?2:0)|(t(x,y+1)?4:0)|(t(x-1,y)?8:0)}
-function tallFor(m,x,y){return tallCanvas(tallKey(m),tallMask(m,x,y),ovlHash(x,y)%4,Math.floor(world.anim/40+x*.3)%2)}
+function tallFor(m,x,y){return tallCanvas(tallKey(m),tallMask(m,x,y),ovlHash(x,y)%6,Math.floor(world.anim/40+x*.3)%2)}
 // Blumen: nur die Blüten/Stiele aus der Original-Kachel, Rasenfarben werden transparent
 const GRASS_PAL=new Set(['#56a862','#3f8a57','#7cc46a','#b2e083']);
 function flowerCanvas(name,flip){const ck='fl_'+name+'_'+flip;if(_ovc[ck])return _ovc[ck];const A=ovlTilePx(name);if(!A)return null;
   const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');const im=g.createImageData(16,16);
   for(let j=0;j<16;j++)for(let i=0;i<16;i++){const p=(j*16+i)*4,q=(j*16+(flip?15-i:i))*4;if(GRASS_PAL.has(_hex(A,p)))continue;for(let k=0;k<4;k++)im.data[q+k]=A[p+k]}
   g.putImageData(im,0,0);return _ovc[ck]=c}
+// Rascheln: beim Betreten eines Gras-Feldes wackelt das Gras kurz und Halmstückchen fliegen auf
+const RUSTLE={},_lastCell={};const RUST_T=28;
+function rustleAge(m,x,y){const t=RUSTLE[m.id+':'+x+','+y];if(t===undefined)return -1;const a=world.anim-t;if(a<0||a>RUST_T){delete RUSTLE[m.id+':'+x+','+y];return -1}return a}
+function drawTallCell(m,x,y,sx,sy){const a=rustleAge(m,x,y);let cv,dx=0;
+  if(a>=0)cv=tallCanvas(tallKey(m),tallMask(m,x,y),ovlHash(x,y)%6,Math.floor(a/3)%2);else cv=tallFor(m,x,y);
+  if(!cv)return false;ctx.drawImage(cv,sx+dx,sy-OVL_UP*SC,TS,TS+OVL_UP*SC);return true}
+function rustleFx(m,x,y,sx,sy){const a=rustleAge(m,x,y);if(a<0)return;const P=tallPal(tallKey(m));if(!P)return;ctx.save();
+  for(let k=0;k<5;k++){const h=ovlHash(x*7+k,y*13,RUSTLE[m.id+':'+x+','+y]);const vx=((h%9)-4)*.35,vy=1.6+(h>>4)%10*.12;const px_=sx+TS/2+vx*a*SC*.5,py_=sy+TS*.55-(vy*a-.045*a*a)*SC;
+    ctx.globalAlpha=Math.max(0,1-a/RUST_T);ctx.fillStyle=k%2?P.light:P.mid;ctx.fillRect(Math.round(px_/SC)*SC,Math.round(py_/SC)*SC,SC,SC)}ctx.restore()}
+// verdeckt Füße/Unterschenkel einer Figur, die (auch während des Laufens) im hohen Gras steht
+function grassCover(m,key,px,py,cx,cy){const x0=Math.floor(px/TS),x1=Math.ceil(px/TS),y0=Math.floor(py/TS),y1=Math.ceil(py/TS);
+  const cxn=Math.round(px/TS),cyn=Math.round(py/TS),ck=m.id+':'+cxn+','+cyn;
+  if(_lastCell[key]!==ck){_lastCell[key]=ck;if(cell(m,cxn,cyn)==='"')RUSTLE[ck]=world.anim}
+  let any=false;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(m.in(x,y)&&cell(m,x,y)==='"'){any=true;break}if(!any)return;
+  ctx.save();ctx.beginPath();{const X0=px-cx-2,B=py-cy+TS+3*SC;ctx.moveTo(X0,B);for(let i=0;i<=TS+4;i+=2*SC){const hh=(6+(ovlHash(i,(world.anim>>3)&1,7)%3))*SC;ctx.lineTo(X0+i,B-3*SC-hh);ctx.lineTo(X0+Math.min(TS+4,i+2*SC),B-3*SC-hh)}ctx.lineTo(X0+TS+4,B);ctx.closePath()}ctx.clip();
+  for(let y=y0;y<=y1+1;y++)for(let x=x0;x<=x1;x++)if(m.in(x,y)&&cell(m,x,y)==='"')drawTallCell(m,x,y,x*TS-cx,y*TS-cy);
+  ctx.restore();for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(m.in(x,y)&&cell(m,x,y)==='"')rustleFx(m,x,y,x*TS-cx,y*TS-cy)}
 function drawOverlayGround(m,x,y,sx,sy,c){const u=ovlUnder(m,x,y);tile(groundTile(m,x,y,u),sx,sy);const pg=PGROUND[u];if(pg)pg(m,x,y,sx,sy,u);
-  if(c==='"'){const cv=tallFor(m,x,y);if(cv){ctx.drawImage(cv,sx,sy-OVL_UP*SC,TS,TS+OVL_UP*SC);return}tile(groundTile(m,x,y,c),sx,sy);return}
+  if(c==='"'){if(!drawTallCell(m,x,y,sx,sy))tile(groundTile(m,x,y,c),sx,sy);return}
   const name={'*':'flowersA','+':'flowersB','%':'flowersC','p':'blossom'}[c];const cv=flowerCanvas(name,ovlHash(x,y,3)%2);
   if(cv)ctx.drawImage(cv,sx,sy,TS,TS);else tile(groundTile(m,x,y,c),sx,sy)}
 
