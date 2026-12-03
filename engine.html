@@ -1888,6 +1888,9 @@ function drawDiver(sx,sy){const b=Math.sin(world.anim/14)*3;
 function objFlat(m,o,r){if(o._flat!==undefined)return o._flat;let f=false;
   if(!o.bld&&r[3]*SC<=TS){f=true;const w=Math.max(1,Math.ceil(r[2]*SC/TS-.01));for(let i=0;i<w;i++){const c=cell(m,o.x+i,o.y);if(SOLID.has(c)||c==='X'){f=false;break}}}
   return o._flat=f}
+// Starter-Podest ohne die bereits genommenen Sphären zeichnen (obere 8 Pixelreihen = Sphären)
+function drawPedestal(r,X,Y,mask){X=Math.round(X);Y=Math.round(Y);ctx.drawImage(IMG.objects,r[0],r[1]+8,r[2],r[3]-8,X,Y+8*SC,r[2]*SC,(r[3]-8)*SC);
+  for(let i=0;i<3;i++)if(!(mask>>i&1))ctx.drawImage(IMG.objects,r[0]+16*i,r[1],16,8,X+16*i*SC,Y,16*SC,8*SC)}
 function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#101418';ctx.fillRect(0,0,W,H);
   const x0=Math.max(0,Math.floor(cx/TS)),y0=Math.max(0,Math.floor(cy/TS)),x1=Math.min(m.w-1,Math.ceil((cx+W)/TS)),y1=Math.min(m.h-1,Math.ceil((cy+H)/TS));
   const draws=[];
@@ -1915,7 +1918,7 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
     else if(c==='P'){const on=G.flags['py_'+m.id+'_'+x+'_'+y];draws.push({y:(y+1)*TS-1,f:()=>spr(on?'pylonOn':'pylonOff',x*TS-cx,(y+1)*TS-32*SC-cy)})}
     else if(c==='j'){draws.push({y:(y+1)*TS-1,f:()=>spr(tgOn(m)?'leverOn':'leverOff',x*TS-cx,y*TS-cy)})}}
   for(const o of m.objs){const r=OBJ[o.s];if(!r)continue;const bottom=o.bld?(o.y+o.h)*TS:o.y*TS+r[3]*SC;
-    draws.push({y:objFlat(m,o,r)?-1e9:bottom+(o.deco?2:0)-(o.bld?1:0),f:()=>spr(o.s,o.x*TS-cx,o.bld?(o.y+o.h)*TS-r[3]*SC-cy:o.y*TS-cy)})}
+    draws.push({y:objFlat(m,o,r)?-1e9:bottom+(o.deco?2:0)-(o.bld?1:0),f:()=>{const X=o.x*TS-cx,Y=o.bld?(o.y+o.h)*TS-r[3]*SC-cy:o.y*TS-cy;const pm=o.s==='pedestal'&&G.flags&&G.flags['ped_'+m.id];if(pm)drawPedestal(r,X,Y,pm);else spr(o.s,X,Y)}})}
   if(m.shimmer&&(!m.shimmer[2]||m.shimmer[2]())){const [sx,sy]=m.shimmer;draws.push({y:(sy+1)*TS-3,f:()=>{const t=world.anim/8,X=sx*TS-cx+TS/2,Y=sy*TS-cy+TS/2;ctx.save();ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(X,Y,2,X,Y,TS*1.25);const hue=(t*12)%360;g.addColorStop(0,`hsla(${hue},90%,85%,.85)`);g.addColorStop(.5,`hsla(${(hue+60)%360},90%,70%,.35)`);g.addColorStop(1,'rgba(255,255,255,0)');ctx.globalAlpha=1;ctx.fillStyle=g;ctx.beginPath();ctx.arc(X,Y,TS*(1.1+.15*Math.sin(t)),0,Math.PI*2);ctx.fill();ctx.fill();for(let r=0;r<2;r++){const ph=((t*.25)+r*.5)%1;ctx.globalAlpha=1-ph;ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(X,Y+TS*.2,TS*(.15+.45*ph),TS*(.07+.22*ph),0,0,Math.PI*2);ctx.stroke()}for(let k=0;k<6;k++){const a=t*.6+k*1.047,r=TS*(.35+.08*Math.sin(t+k));ctx.globalAlpha=.6+.4*Math.sin(t*2+k);ctx.fillStyle=k%2?'#ffffff':`hsl(${(hue+k*40)%360},100%,80%)`;const px=Math.round(X+Math.cos(a)*r),py=Math.round(Y+Math.sin(a)*r*.6);ctx.fillRect(px-3,py-3,6,6)}ctx.restore()}})}
   for(const it of m.items){if(G.flags[it.flag])continue;draws.push({y:(it.y+1)*TS-2,f:()=>{const b=Math.sin(world.anim/12)*2;spr('itSphere',it.x*TS-cx,it.y*TS-cy+b)}})}
   for(const n of world.npcs){if(n.hidden)continue;draws.push({y:n.py+TS,f:()=>{const fr=n.walk?(Math.floor(n.walk*2)%2?1:2):0;charSprite(n.ch,n.dir,fr,n.px-cx,n.py+TS-24*SC-cy+2);if(n.bang)bang(n.px-cx+TS/2,n.py-cy-36)}})}
@@ -5404,7 +5407,7 @@ function zeLoadProject(p){ZE.proj=p;
 // ---- Events auf der Karte als Figuren ----
 function zeSpawn(m){if(!m.zevents)return;world.npcs=world.npcs.filter(n=>!n.zev);
   for(const ev of m.zevents){const pg=zePage(m.id,ev);if(!pg)continue;
-    if(pg.trigger==='none'||(!pg.graphic&&pg.trigger!=='action'))continue;
+    if(!pg.graphic&&pg.trigger!=='action')continue;
     const pos=ev._pos||[ev.x,ev.y];
     const n={id:'ze_'+m.id+'_'+ev.id,ch:(pg.graphic&&pg.graphic.ch)||'npcM',hidden:!pg.graphic,x:pos[0],y:pos[1],ox:ev.x,oy:ev.y,px:pos[0]*TS,py:pos[1]*TS,t:rnd(120),
       dir:(ev._dir||(pg.graphic&&pg.graphic.dir))||'down',wander:pg.move==='random'?1:0,zev:ev,zpg:pg,run:'zeA'};
@@ -5413,7 +5416,7 @@ function zeSpawn(m){if(!m.zevents)return;world.npcs=world.npcs.filter(n=>!n.zev)
     world.npcs.push(n)}}
 function zeRefresh(){const m=world.map;if(!m||!m.zevents)return;for(const n of world.npcs)if(n.zev){n.zev._pos=[n.x,n.y];n.zev._dir=n.dir}zeSpawn(m)}
 function zeAuto(m){if(!m.zevents)return;for(const ev of m.zevents){const pg=zePage(m.id,ev);if(pg&&pg.trigger==='auto'){runScriptFn(()=>zeRunPage(m.id,ev,pg));break}}}
-SCRIPTS.zeA=async(n)=>{if(!n||!n.zev)return;const pg=zePage(world.map.id,n.zev);if(pg)await zeRunPage(world.map.id,n.zev,pg,n)};
+SCRIPTS.zeA=async(n)=>{if(!n||!n.zev)return;const pg=zePage(world.map.id,n.zev);if(pg&&pg.trigger!=='none')await zeRunPage(world.map.id,n.zev,pg,n)};
 async function zeRunPage(map,ev,pg,npc){
   if(npc&&pg.graphic&&!pg.dirFix){const [dx,dy]=[G.x-npc.x,G.y-npc.y];npc.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up')}
   await zeRun(pg.cmds||[],{map,ev,npc});zeRefresh()}
@@ -5436,7 +5439,7 @@ async function zeCmd(c,ctx){const who=c.who||undefined;switch(c.t){
   case 'starter':{const list=(c.list||[]).filter(s=>SP[s]);if(list.length!==3)break;const old=STARTERS.slice();STARTERS.splice(0,3,...list);let pick=-1;
     while(pick<0){const i=await starterPicker();const sp=SP[STARTERS[i]];const a=await ask(sp.name+', das '+sp.types.join('/')+'-Zephis. Bist du sicher?',['Ja!','Nochmal ansehen'],who,1);if(a===0)pick=i}
     const name=STARTERS[pick];const m=makeMon(name,+c.lv||5,{minIV:10});G.team.push(m);G.dex[name]=2;G.flags.starter=name;G.flags.scanner=1;Audio_.sfx('caught');
-    if(c.var){G.vars=G.vars||{};G.vars[c.var]=pick+1}STARTERS.splice(0,3,...old);await say('Du hast '+name+' erhalten!');zeRefresh();break}
+    if(c.var){G.vars=G.vars||{};G.vars[c.var]=pick+1}zePedTake(ctx.map,pick);G.flags.zeStarterPick=pick;STARTERS.splice(0,3,...old);await say('Du hast '+name+' erhalten!');zeRefresh();break}
   case 'battle':{const foes=(c.team||[]).filter(e=>SP[e[0]]).map(([s,l])=>makeMon(s,+l||5));if(!foes.length)break;
     const tr=c.kind==='wild'?undefined:{name:c.name||'Trainer',ch:c.ch||'npcM',intro:c.intro?[zeFmt(c.intro)]:[],lose:zeFmt(c.loseText||'…')};
     const res=await startBattle({foes,trainer:tr,bg:c.bg||(world.map.indoor?'indoor':world.map.bg)});
@@ -5455,6 +5458,7 @@ async function zeCmd(c,ctx){const who=c.who||undefined;switch(c.t){
   case 'shop':await openShop(c.items&&c.items.length?c.items:undefined);break;
   case 'scene':if(ZE.scene)popLayer(ZE.scene);ZE.scene=zeSceneLayer(c.ch||'');pushLayer(ZE.scene);if(c.music)Audio_.play(c.music);break;
   case 'sceneEnd':if(ZE.scene)await zeSceneEnd();break;
+  case 'pedestal':{const p=G.flags.zeStarterPick;let i=c.take==='rival'?(p==null?-1:(p+1)%3):c.take==='player'?(p==null?-1:p):(+c.take||0)-1;if(i>=0&&i<3){zePedTake(ctx.map,i);Audio_.sfx('sel')}break}
   case 'name':G.name=await nameEntry(c.def||'Ari');break;
   case 'fade':if(c.out)await fadeOut(+c.ms||400);else await fadeIn(+c.ms||400);break;
   case 'stop':return 'stop';
@@ -5478,6 +5482,9 @@ function zeSceneLayer(ch){return {full:1,draw(){ctx.fillStyle='#0b1a20';ctx.fill
   ctx.fillStyle='rgba(122,242,230,.15)';ctx.beginPath();ctx.arc(0,0,120,0,7);ctx.fill();ctx.fillStyle='#2fb8c4';ctx.beginPath();ctx.moveTo(0,-80);ctx.lineTo(36,0);ctx.lineTo(0,80);ctx.lineTo(-36,0);ctx.closePath();ctx.fill();
   ctx.fillStyle='#7af2e6';ctx.beginPath();ctx.moveTo(0,-80);ctx.lineTo(-36,0);ctx.lineTo(0,12);ctx.closePath();ctx.fill();ctx.restore();if(ch)try{charSprite(ch,'down',0,W/2-150,150)}catch(e){}},update(){}}}
 async function zeSceneEnd(){await fadeOut(600);if(ZE.scene){popLayer(ZE.scene);ZE.scene=null}loadMap(G.map,G.x,G.y,G.dir);await fadeIn(600)}
+
+// Starter-Podest: genommene Sphären verschwinden (Bitmaske je Karte)
+function zePedTake(map,i){const k='ped_'+(map||(world.map&&world.map.id));G.flags[k]=(G.flags[k]||0)|(1<<i)}
 
 // Projekt beim Start laden (exportiertes Spiel)
 if(typeof window!=='undefined'&&window.ZPROJECT){try{zeLoadProject(window.ZPROJECT)}catch(err){console.error(err)}}
