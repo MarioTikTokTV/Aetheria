@@ -5449,6 +5449,8 @@ async function zeCmd(c,ctx){const who=c.who||undefined;switch(c.t){
   case 'music':if(c.key)Audio_.play(c.key,true);break;
   case 'sfx':if(c.key)Audio_.sfx(c.key);break;
   case 'shop':await openShop(c.items&&c.items.length?c.items:undefined);break;
+  case 'scene':if(ZE.scene)popLayer(ZE.scene);ZE.scene=zeSceneLayer(c.ch||'');pushLayer(ZE.scene);if(c.music)Audio_.play(c.music);break;
+  case 'sceneEnd':if(ZE.scene)await zeSceneEnd();break;
   case 'name':G.name=await nameEntry(c.def||'Ari');break;
   case 'fade':if(c.out)await fadeOut(+c.ms||400);else await fadeIn(+c.ms||400);break;
   case 'stop':return 'stop';
@@ -5458,10 +5460,20 @@ async function stepPlayer(d){if(typeof tryMove==='function'){tryMove(d);await wa
 // ---- Einhängen in die Engine ----
 const _zeLoadMap=loadMap;loadMap=function(id,x,y,dir){const r=_zeLoadMap(id,x,y,dir);const m=MAPS[id];if(m&&m.zevents){zeSpawn(m);if(typeof npcsOffSpawn==='function')npcsOffSpawn(m);setTimeout(()=>zeAuto(m),0)}return r};
 // Neues Spiel & Intro aus dem Projekt
-function zeNewGame(){const p=ZE.proj;newGame();G.vars={};const s=p.start||{};G.map=s.map;G.x=+s.x||0;G.y=+s.y||0;G.dir=s.dir||'down';G.lastHeal={map:s.map,x:G.x,y:G.y};
+function zeStart(p){let s=Object.assign({},p.start||{});const ms=p.maps||[];
+  if(!s.map||!MAPS[s.map]){const o=ms.find(o=>o.start&&MAPS[o.id])||ms.find(o=>MAPS[o.id]);if(o){s.map=o.id;if(o.start){s.x=o.start[0];s.y=o.start[1]}else{s.x=s.x||Math.floor((o.w||10)/2);s.y=s.y||Math.floor((o.h||10)/2)}}}
+  return s}
+function zeNewGame(){const p=ZE.proj;newGame();G.vars={};const s=zeStart(p);G.map=s.map;G.x=+s.x||0;G.y=+s.y||0;G.dir=s.dir||'down';G.lastHeal={map:s.map,x:G.x,y:G.y};
   if(p.money!=null)G.money=+p.money}
-async function zeIntro(){zeNewGame();const p=ZE.proj;await fadeOut(300);loadMap(G.map,G.x,G.y,G.dir);
-  const ce=(p.common||[]).find(e=>e.trigger==='newgame');await fadeIn(400);if(ce)await zeRun(ce.cmds||[],{map:G.map,ev:null});zeRefresh()}
+async function zeIntro(){zeNewGame();const p=ZE.proj;await fadeOut(300);
+  const ce=(p.common||[]).find(e=>e.trigger==='newgame');const cmds=ce?ce.cmds||[]:[];const ctx={map:G.map,ev:null};let i=0;
+  if(cmds[0]&&cmds[0].t==='scene'){await zeCmd(cmds[0],ctx);i=1}else loadMap(G.map,G.x,G.y,G.dir);
+  await fadeIn(400);await zeRun(cmds.slice(i),ctx);if(ZE.scene)await zeSceneEnd();zeRefresh()}
+// Intro-Bühne (dunkler Hintergrund mit Kristall + Figur, wie das alte Intro)
+function zeSceneLayer(ch){return {full:1,draw(){ctx.fillStyle='#0b1a20';ctx.fillRect(0,0,W,H);const t=performance.now()/1000;ctx.save();ctx.translate(W/2,190+Math.sin(t)*6);
+  ctx.fillStyle='rgba(122,242,230,.15)';ctx.beginPath();ctx.arc(0,0,120,0,7);ctx.fill();ctx.fillStyle='#2fb8c4';ctx.beginPath();ctx.moveTo(0,-80);ctx.lineTo(36,0);ctx.lineTo(0,80);ctx.lineTo(-36,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#7af2e6';ctx.beginPath();ctx.moveTo(0,-80);ctx.lineTo(-36,0);ctx.lineTo(0,12);ctx.closePath();ctx.fill();ctx.restore();if(ch)try{charSprite(ch,'down',0,W/2-150,150)}catch(e){}},update(){}}}
+async function zeSceneEnd(){await fadeOut(600);if(ZE.scene){popLayer(ZE.scene);ZE.scene=null}loadMap(G.map,G.x,G.y,G.dir);await fadeIn(600)}
 
 // Projekt beim Start laden (exportiertes Spiel)
 if(typeof window!=='undefined'&&window.ZPROJECT){try{zeLoadProject(window.ZPROJECT)}catch(err){console.error(err)}}

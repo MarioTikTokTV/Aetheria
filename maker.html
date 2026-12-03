@@ -470,7 +470,7 @@ function act(x,y,first){
     if(k==='npc'){const e=newEvent(x,y,null);picked={t:'npc',i:M.events.indexOf(e)};drag=null;refreshRight();openEventEditor(e);return}
     if(k==='item'){M.items.push({x,y,it:'Trank',n:1});picked={t:'item',i:M.items.length-1}}
     if(k==='sign'){M.signs.push({x,y,text:''});M.deco[y][x]='S';picked={t:'sign',i:M.signs.length-1}}
-    if(k==='start')M.start=[x,y];
+    if(k==='start'){M.start=[x,y];try{if(typeof P!=='undefined'&&P&&M.id){P.start={map:M.id,x,y,dir:(P.start&&P.start.dir)||'down'};if(typeof toast==='function')toast('Startpunkt des Spiels: '+M.id+' ('+x+', '+y+')')}}catch(e){}}
     if(k==='solid')M.deco[y][x]='X';
     if(k==='warp'){M.warps.push({x,y,w:1,h:1,to:'',tx:0,ty:0,dir:'down'});picked={t:'warp',i:M.warps.length-1}}
     refreshRight()}}
@@ -758,11 +758,13 @@ const CMDS={
  music:{n:'Musik abspielen',i:'🎵',f:[['key','Stück','music']]},
  sfx:{n:'Geräusch',i:'🔔',f:[['key','Geräusch','sel:ok=Bestätigen,heal=Heilen,caught=Erhalten,door=Tür,res=Resonanz,sel=Auswahl']]},
  shop:{n:'Laden öffnen',i:'🛒',f:[]},
+ scene:{n:'Intro-Bühne zeigen',i:'🎬',f:[['ch','Figur','char'],['music','Musik','music']]},
+ sceneEnd:{n:'Intro-Bühne beenden',i:'🏠',f:[]},
  name:{n:'Namenseingabe',i:'✍',f:[['def','Vorgabename','text']]},
  fade:{n:'Bild aus-/einblenden',i:'🌓',f:[['out','Ausblenden (sonst einblenden)','chk'],['ms','Dauer (ms)','num']]},
  stop:{n:'Event beenden',i:'⏹',f:[]},
  script:{n:'Skript (für Profis)',i:'⌨',f:[['code','JavaScript (läuft im Spiel)','area']]}};
-const CMD_GROUPS=[['Nachrichten',['text','choice','name']],['Ablauf',['if','switch','var','self','wait','stop']],['Spieler',['item','money','mon','starter','heal','respawn','shop']],
+const CMD_GROUPS=[['Nachrichten',['text','choice','name']],['Intro',['scene','sceneEnd']],['Ablauf',['if','switch','var','self','wait','stop']],['Spieler',['item','money','mon','starter','heal','respawn','shop']],
   ['Karte & Figuren',['teleport','move','face','hide','fade']],['Kampf & Ton',['battle','music','sfx']],['Profi',['script']]];
 function swName(id){const s=(P.switches||[]).find(s=>s.id===String(id));return (id?String(id).padStart(4,'0'):'')+(s&&s.name?' '+s.name:'')}
 function varName(id){const s=(P.variables||[]).find(s=>s.id===String(id));return (id?String(id).padStart(4,'0'):'')+(s&&s.name?' '+s.name:'')}
@@ -778,7 +780,7 @@ function cmdLabel(c){const d=CMDS[c.t]||{n:c.t,i:'?'};const s=(x,n=60)=>{x=Strin
     case 'battle':return (c.kind==='wild'?'Wildes Zephis: ':'Kampf gegen '+(c.name||'Trainer')+': ')+(c.team||[]).map(t=>t[0]+' '+t[1]).join(', ');
     case 'teleport':return 'Teleport → '+(c.map||'?')+' ('+(c.x||0)+', '+(c.y||0)+')';case 'wait':return 'Warte '+(c.ms||500)+' ms';
     case 'move':return 'Bewege '+tgtName(c.target)+': '+(c.steps||[]).map(x=>DIRNAME[x]||x).join(' ');case 'face':return tgtName(c.target)+' blickt '+(DIRS.find(d=>d[0]===c.dir)||['',c.dir])[1];
-    case 'hide':return tgtName(c.target)+' ausblenden';case 'music':return 'Musik: '+(c.key||'–');case 'sfx':return 'Geräusch: '+(c.key||'–');case 'name':return 'Namenseingabe (Vorgabe '+(c.def||'Ari')+')';
+    case 'hide':return tgtName(c.target)+' ausblenden';case 'music':return 'Musik: '+(c.key||'–');case 'sfx':return 'Geräusch: '+(c.key||'–');case 'scene':return 'Intro-Bühne zeigen'+(c.ch?' mit '+c.ch:'')+(c.music?' · Musik '+c.music:'');case 'sceneEnd':return 'Intro-Bühne beenden → Spieler erscheint am Startpunkt';case 'name':return 'Namenseingabe (Vorgabe '+(c.def||'Ari')+')';
     case 'fade':return c.out?'Bild ausblenden':'Bild einblenden';case 'script':return 'Skript: '+s(c.code,50);default:return d.n}}
 function tgtName(t){if(!t||t==='this')return 'Dieses Event';if(t==='player')return 'Spieler';const e=M.events.find(e=>e.id===t);return e?e.name:'Event '+t}
 function hasBlocks(c){return c.t==='choice'||c.t==='if'||(c.t==='battle'&&c.canLose)||c.t==='battle'}
