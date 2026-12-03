@@ -789,7 +789,7 @@ function blocksOf(c){if(c.t==='choice'){c.branches=c.branches||[];const o=c.opts
 let EE=null;
 function openEventEditor(ev,opts={}){EE={ev,pi:0,sel:null,rows:[],common:!!opts.common,onClose:opts.onClose};const L=ovl('<div id="eeBody"></div>',true);EE.L=L;renderEE()}
 function closeEE(){if(!EE)return;EE.L.remove();const cb=EE.onClose;EE=null;if(cb)cb();refreshRight();draw();autosave()}
-function renderEE(){const ev=EE.ev,pg=ev.pages[EE.pi];const B=EE.L.querySelector('#eeBody');EE.rows=[];
+function renderEE(){const ev=EE.ev;if(EE.common)ev.cmds=ev.cmds||[];const pg=EE.common?{cond:{},cmds:ev.cmds}:ev.pages[EE.pi];const B=EE.L.querySelector('#eeBody');EE.rows=[];
   const cond=pg.cond=pg.cond||{};
   const head=EE.common?`<h3>Gemeinsames Event: ${esc(ev.name)}</h3><div class="hint">Läuft ${ev.trigger==='newgame'?'beim Start eines neuen Spiels (nach dem Titelbild)':'nur, wenn es aufgerufen wird'}.</div>`:
    `<div class="row"><h3 style="margin:0">Event</h3><label style="min-width:0">Name</label><input type="text" id="eeName" value="${esc(ev.name)}" style="max-width:220px"><span class="hint">ID ${esc(ev.id)} · Position ${ev.x}, ${ev.y}</span></div>
