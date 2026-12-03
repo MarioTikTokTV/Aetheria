@@ -1890,6 +1890,7 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=m.cells[y][x];const sx=x*TS-cx,sy=y*TS-cy;
     if(c==='W'||c==='w'||c==='v'){spr('wall_'+m.style+'_'+(c==='W'?'top':c==='w'?'bottom':'window'),sx,sy);continue}
     if(PATHC.includes(c)&&!m.indoor&&c!==m.ground){drawPathCell(m,x,y,sx,sy,c);if(m.hasMt)mtShadow(m,x,y,sx,sy);continue}
+    if(typeof FOREST!=='undefined'&&FOREST[c]){drawForestCell(m,x,y,sx,sy,c);continue}
     tile(groundTile(m,x,y,OBJCHARS.has(c)?objGround(m,x,y,c):c),sx,sy);
     {const og=OBJCHARS.has(c)?objGround(m,x,y,c):c;const pg=PGROUND[OBJCHARS.has(og)||og==='X'?m.ground:og];if(pg)pg(m,x,y,sx,sy,OBJCHARS.has(og)?c:og)}
     if(isMt(c))mtTile(m,x,y,sx,sy);else if(c==='5')caveMouth(m,x,y,sx,sy);else if(m.hasMt)mtShadow(m,x,y,sx,sy);
@@ -5194,7 +5195,7 @@ function zmapBuild(o,opt={}){
 // =============== WEGE: Autotiles mit transparentem Hintergrund ===============
 // Weg-Pixel werden aus den Originalkacheln bestimmt (Gras-, Sand- und Schnee-Variante vergleichen);
 // darunter liegt immer der echte Untergrund (Bodenebene oder Umgebung).
-const PATHC='=#hōÜ';const _pa={};
+let PATHC='=#hōÜ';const _pa={};
 function pathAlpha(base,k){const key=base+k;if(key in _pa)return _pa[key];
   const A=TIDX[base+k],B1=TIDX[base+'S'+k],C1=TIDX[base+'W'+k];if(A===undefined||B1===undefined||!IMG.tiles||!IMG.tiles.complete)return null;
   const mk=()=>{const c=document.createElement('canvas');c.width=c.height=16;return c};const cv=mk(),c2=mk(),c3=mk();const g=cv.getContext('2d'),g2=c2.getContext('2d'),g3=c3.getContext('2d');
@@ -5203,7 +5204,8 @@ function pathAlpha(base,k){const key=base+k;if(key in _pa)return _pa[key];
   for(let p=0;p<256;p++){const i=p*4;const d=(q)=>Math.abs(a.data[i]-q.data[i])+Math.abs(a.data[i+1]-q.data[i+1])+Math.abs(a.data[i+2]-q.data[i+2]);const on=d(b)<10&&d(c)<10;mask.push(on);if(!on)a.data[i+3]=0}
   g.putImageData(a,0,0);cv.mask=mask;
   cv.runs=[];for(let j=0;j<16;j++){let i=0;while(i<16){if(mask[j*16+i]){let e=i;while(e<16&&mask[j*16+e])e++;cv.runs.push([i,j,e-i]);i=e}else i++}}
-  cv.rim=[];for(let j=0;j<16;j++)for(let i=0;i<16;i++){if(!mask[j*16+i])continue;const out=(ii,jj)=>ii>=0&&jj>=0&&ii<16&&jj<16&&!mask[jj*16+ii];if(out(i-1,j)||out(i+1,j)||out(i,j-1)||out(i,j+1))cv.rim.push([i,j])}
+  cv.rim=[];cv.rimA=[];cv.rimB=[];for(let j=0;j<16;j++)for(let i=0;i<16;i++){if(!mask[j*16+i])continue;const out=(ii,jj)=>ii>=0&&jj>=0&&ii<16&&jj<16&&!mask[jj*16+ii];
+    const a=out(i-1,j)||out(i,j-1),b=out(i+1,j)||out(i,j+1);if(a||b)cv.rim.push([i,j]);if(a)cv.rimA.push([i,j]);else if(b)cv.rimB.push([i,j])}
   return _pa[key]=cv}
 function pathUnder(m,x,y,c){if(m.base){const b=m.base[y]&&m.base[y][x];if(b&&!PATHC.includes(b)&&!OBJCHARS.has(b))return b}
   const n={};for(let R=1;R<=4&&!Object.keys(n).length;R++)for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==R)continue;let k=cell(m,x+dx,y+dy);
@@ -5217,7 +5219,72 @@ function drawPathCell(m,x,y,sx,sy,c){const u=pathUnder(m,x,y,c);tile(groundTile(
   const sh=pathAlpha('path',k);if(!sh){tile(groundTile(m,x,y,c),sx,sy);const pc=PGROUND[c];if(pc)pc(m,x,y,sx,sy,c);return}
   ctx.save();ctx.beginPath();for(const [i,j,w] of sh.runs)ctx.rect(sx+i*SC,sy+j*SC,w*SC,SC);ctx.clip();
   const full=c==='='?TIDX.path15:c==='#'?TIDX.cobble15:groundTile(m,x,y,c);tile(full,sx,sy);const pc=PGROUND[c];if(pc)pc(m,x,y,sx,sy,c);ctx.restore();
-  ctx.fillStyle='rgba(20,16,10,.18)';for(const [i,j] of sh.rim)ctx.fillRect(sx+i*SC,sy+j*SC,SC,SC)}
+  const pd=typeof PATHDEF!=='undefined'&&PATHDEF[c];
+  if(pd&&pd.rim==='in'){ctx.fillStyle=pd.sh;for(const [i,j] of sh.rimA)ctx.fillRect(sx+i*SC,sy+j*SC,SC,SC);ctx.fillStyle=pd.hi;for(const [i,j] of sh.rimB)ctx.fillRect(sx+i*SC,sy+j*SC,SC,SC)}
+  else if(pd&&pd.rim==='out'){ctx.fillStyle=pd.hi;for(const [i,j] of sh.rimA)ctx.fillRect(sx+i*SC,sy+j*SC,SC,SC);ctx.fillStyle=pd.sh;for(const [i,j] of sh.rimB)ctx.fillRect(sx+i*SC,sy+j*SC,SC,SC)}
+  else{ctx.fillStyle='rgba(20,16,10,.18)';for(const [i,j] of sh.rim)ctx.fillRect(sx+i*SC,sy+j*SC,SC,SC)}}
+
+// =============== Biom-Wege (Autotile, transparent) ===============
+// rim: 'in' = eingedrückt (Schatten oben/links, Licht unten/rechts), 'out' = erhöht, sonst dunkler Rand
+const PATHDEF={
+ 'ŵ':{n:'Schneepfad',rim:'in',sh:'#a9bbd2',hi:'#f6f9fc',draw:(g,r)=>{px(g,0,0,'#d3dfeb',16,16);for(let k=0;k<14;k++)px(g,Math.floor(r()*16),Math.floor(r()*16),k%2?'#c4d2e3':'#e2eaf3');
+   for(let i=0;i<4;i++){const x=(i%2?9:3)+Math.floor(r()*2),y=1+i*4;px(g,x,y,'#b4c4d9',2,3);px(g,x,y+2,'#a5b7ce',2,1)}}},
+ 'ŗ':{n:'Sandpfad',rim:'in',sh:'#a58250',hi:'#ecd4a2',draw:(g,r)=>{px(g,0,0,'#cca86a',16,16);for(let y=2;y<16;y+=5)px(g,0,y,'#bd9a5e',16,1);for(let k=0;k<16;k++)px(g,Math.floor(r()*16),Math.floor(r()*16),k%3?'#d8b87e':'#b38f55')}},
+ 'ţ':{n:'Matschpfad',rim:'',draw:(g,r)=>{px(g,0,0,'#5c4831',16,16);for(let k=0;k<3;k++){const x=Math.floor(r()*11),y=Math.floor(r()*12);px(g,x,y,'#4a3a27',5,3);px(g,x+1,y+1,'#6b6a52',2,1)}
+   for(let k=0;k<14;k++)px(g,Math.floor(r()*16),Math.floor(r()*16),k%2?'#6e5639':'#4f3d2a');for(let k=0;k<2;k++)px(g,Math.floor(r()*15),Math.floor(r()*15),'#3f6a2c',2,1)}},
+ 'ľ':{n:'Bohlenweg',rim:'out',sh:'#3e2c1a',hi:'#b08c5e',draw:(g,r)=>{px(g,0,0,'#8a6a42',16,16);for(let y=0;y<16;y+=4){px(g,0,y,'#a17d52',16,1);px(g,0,y+3,'#5e4528',16,1);px(g,2+Math.floor(r()*3),y+1,'#3a2a18');px(g,11+Math.floor(r()*3),y+1,'#3a2a18')}
+   for(let k=0;k<6;k++)px(g,Math.floor(r()*15),Math.floor(r()*16),'#7a5c38',2,1)}},
+ 'ķ':{n:'Kiespfad',rim:'in',sh:'#24202d',hi:'#6e6680',draw:(g,r)=>{px(g,0,0,'#4e4858',16,16);for(let k=0;k<22;k++){const x=Math.floor(r()*15),y=Math.floor(r()*16);px(g,x,y,k%3?'#6a6377':'#3c3746',k%4?2:1,1)}}},
+ 'ŕ':{n:'Aschepfad',rim:'in',sh:'#3f322e',hi:'#8e7a6d',draw:(g,r)=>{px(g,0,0,'#6d5c55',16,16);for(let k=0;k<18;k++)px(g,Math.floor(r()*16),Math.floor(r()*16),k%2?'#7e6c63':'#5d4d47');if(r()<.6)px(g,Math.floor(r()*15),Math.floor(r()*15),'#c4602a')}},
+ 'ș':{n:'Salzpfad',rim:'in',sh:'#b3a68d',hi:'#fbf8f1',draw:(g,r)=>{px(g,0,0,'#ddd4c3',16,16);for(let k=0;k<4;k++){const x=Math.floor(r()*13),y=Math.floor(r()*15);px(g,x,y,'#c7bca7',3,1);px(g,x+2,y+1,'#c7bca7',1,2)}for(let k=0;k<10;k++)px(g,Math.floor(r()*16),Math.floor(r()*16),'#f2eee5')}},
+ 'ǥ':{n:'Glaspfad',rim:'',draw:(g,r)=>{px(g,0,0,'#e0cf9f',16,16);for(let k=0;k<4;k++){const x=Math.floor(r()*12),y=Math.floor(r()*12);px(g,x,y,'#cdb77f',4,1);px(g,x+3,y,'#cdb77f',1,3)}for(let k=0;k<6;k++)px(g,Math.floor(r()*16),Math.floor(r()*16),k%2?'#f5fbf2':'#bfe9df')}},
+ 'ŷ':{n:'Wolkenpfad',rim:'in',sh:'#c3c8e5',hi:'#ffffff',draw:(g,r)=>{px(g,0,0,'#e1e4f5',16,16);for(let k=0;k<6;k++)px(g,Math.floor(r()*13),Math.floor(r()*15),'#d2d6ee',3,1);for(let k=0;k<4;k++)px(g,Math.floor(r()*16),Math.floor(r()*16),'#ffffff')}},
+ 'ŉ':{n:'Sternenpfad',rim:'out',sh:'#0e1030',hi:'#6a70d0',draw:(g,r)=>{px(g,0,0,'#2a2d66',16,16);for(let k=0;k<7;k++)px(g,Math.floor(r()*16),Math.floor(r()*16),k%3?'#8d93f0':'#fff6c0');px(g,0,7,'#33377a',16,1)}},
+ 'ż':{n:'Kristallpfad',rim:'',draw:(g,r)=>{px(g,0,0,'#c9bde0',16,16);for(let y=0;y<16;y+=5)for(let x=(y%2)*3;x<16;x+=6){px(g,x,y,'#e4dbf4',4,1);px(g,x,y+1,'#d8cdeb',4,2)}for(let k=0;k<3;k++)px(g,Math.floor(r()*15),Math.floor(r()*15),'#b3e2ea',2,1)}}};
+for(const c in PATHDEF){const d=PATHDEF[c];PGROUND[c]=(m,x,y,sx,sy)=>{const v=hsh(x,y)%3;ctx.drawImage(ptile('pd_'+c+v,(g)=>d.draw(g,prng(v*131+c.charCodeAt(0)))),sx,sy,TS,TS)}}
+
+PATHC+=Object.keys(PATHDEF).join('');
+
+// =============== Wald-Autotiles (wie im RPG Maker) ===============
+// Eine Waldfläche wird zu geschlossenem Blätterdach; Ränder zeigen runde Kronen, unten Stämme, Ecken gerundet, Innenecken eingebuchtet.
+const FOREST={
+ 'ƒ':{n:'Laubwald',out:'#1f4a33',sh:'#2c6644',base:'#3f8a57',mid:'#5fae5f',hi:'#86c96a',trunk:'#6b4a2e',trunkD:'#4a321f',crown:[0,1,2,2,2,2,1,0]},
+ 'ƭ':{n:'Tannenwald',out:'#143a2e',sh:'#1f5240',base:'#2f6b4f',mid:'#3f8560',hi:'#5ea578',trunk:'#5a3d26',trunkD:'#3c2817',crown:[0,1,2,3,3,2,1,0],pine:1},
+ 'ǩ':{n:'Schneewald',out:'#163a35',sh:'#2a5a4e',base:'#3a7060',mid:'#4f8a76',hi:'#6ea592',trunk:'#5a3d26',trunkD:'#3c2817',crown:[0,1,2,3,3,2,1,0],pine:1,snow:1},
+ 'ɱ':{n:'Dschungel',out:'#12301a',sh:'#1d4a24',base:'#2d6a30',mid:'#3f8a3a',hi:'#6cb04a',trunk:'#5c4a2a',trunkD:'#3a2e18',crown:[0,2,2,1,2,3,2,0],vine:1},
+ 'ƙ':{n:'Kirschhain',out:'#6a3048',sh:'#b25a7e',base:'#d97aa0',mid:'#eea0bf',hi:'#ffd0e2',trunk:'#5e3a2a',trunkD:'#3c2419',crown:[0,1,2,2,2,2,1,0]}};
+for(const c in FOREST)SOLID.add(c);
+function forestTileCanvas(c,n){const F=FOREST[c];return ptile('fo_'+c+n,(g)=>{
+  const N=n&1,E=n&2,S=n&4,W=n&8,NE=n&16,SE=n&32,SW=n&64,NW=n&128;const cr=F.crown;
+  const inside=(i,j)=>{if(i<0||j<0||i>15||j>15)return null;
+    const top=N?0:3-cr[i%8],bot=S?16:11+(cr[(i+4)%8]>>1),lef=W?0:2-(cr[j%8]>>1),rig=E?16:14+(cr[(j+4)%8]>>1);
+    if(j<top||j>=bot||i<lef||i>=rig)return false;
+    const rad=4,cor=(cx,cy)=>Math.hypot(i+.5-cx,j+.5-cy)>rad;
+    if(!N&&!W&&i<lef+rad&&j<top+rad&&cor(lef+rad,top+rad))return false;
+    if(!N&&!E&&i>=rig-rad&&j<top+rad&&cor(rig-rad,top+rad))return false;
+    if(!S&&!W&&i<lef+rad&&j>=bot-rad&&cor(lef+rad,bot-rad))return false;
+    if(!S&&!E&&i>=rig-rad&&j>=bot-rad&&cor(rig-rad,bot-rad))return false;
+    const ic=(cx,cy)=>Math.hypot(i+.5-cx,j+.5-cy)<3.2;
+    if(N&&W&&!NW&&ic(0,0))return false;if(N&&E&&!NE&&ic(16,0))return false;if(S&&W&&!SW&&ic(0,16))return false;if(S&&E&&!SE&&ic(16,16))return false;
+    return true};
+  // Stämme am unteren Rand
+  if(!S){for(const tx of [3,11]){if((!W&&tx<4)||(!E&&tx>12))continue;px(g,tx,9,F.trunk,2,6);px(g,tx+1,9,F.trunkD,1,6);px(g,tx-1,15,'rgba(0,0,0,.25)',4,1)}}
+  for(let j=0;j<16;j++)for(let i=0;i<16;i++){if(!inside(i,j))continue;
+    const o=(a,b)=>{const v=inside(a,b);return v===false};
+    let col;
+    if(o(i-1,j)||o(i+1,j)||o(i,j-1)||o(i,j+1))col=F.out;
+    else{// Kronen-Muster: Kreise im 8er-Raster, Licht oben links, Schatten unten rechts
+      const ci=(i%8)-3.5,cj=(j%8)-3.5+(F.pine?1:0);const d=Math.hypot(ci,cj);
+      if(d>3.6)col=F.sh;else if(ci+cj<-3)col=F.hi;else if(ci+cj<0)col=F.mid;else col=F.base;
+      if(F.pine&&((i%8)===3||(i%8)===4)&&(j%8)<2)col=F.mid;
+      if(F.snow&&d<=3.6){if(cj<-1.8)col='#eef4f8';else if(cj<-.8&&Math.abs(ci)<2.2)col='#cfdde8'}
+      if(F.vine&&(i%8)===6&&(j%8)>3)col=F.sh;
+      if(!S&&j>=8&&col!==F.out)col=(col===F.hi?F.mid:col===F.mid?F.base:F.sh)}
+    px(g,i,j,col)}})}
+function forestMask(m,x,y,c){const f=(i,j)=>!m.in(i,j)||cell(m,i,j)===c;let n=0;if(f(x,y-1))n|=1;if(f(x+1,y))n|=2;if(f(x,y+1))n|=4;if(f(x-1,y))n|=8;
+  if(f(x+1,y-1))n|=16;if(f(x+1,y+1))n|=32;if(f(x-1,y+1))n|=64;if(f(x-1,y-1))n|=128;return n}
+function drawForestCell(m,x,y,sx,sy,c){const u=pathUnder(m,x,y,c);tile(groundTile(m,x,y,u),sx,sy);const pg=PGROUND[u];if(pg)pg(m,x,y,sx,sy,u);
+  ctx.drawImage(forestTileCanvas(c,forestMask(m,x,y,c)),sx,sy,TS,TS)}
 </script>
 </body>
 </html>
