@@ -1889,6 +1889,7 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
   const draws=[];
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=m.cells[y][x];const sx=x*TS-cx,sy=y*TS-cy;
     if(c==='W'||c==='w'||c==='v'){spr('wall_'+m.style+'_'+(c==='W'?'top':c==='w'?'bottom':'window'),sx,sy);continue}
+    if(PATHC.includes(c)&&!m.indoor&&c!==m.ground){drawPathCell(m,x,y,sx,sy,c);if(m.hasMt)mtShadow(m,x,y,sx,sy);continue}
     tile(groundTile(m,x,y,OBJCHARS.has(c)?objGround(m,x,y,c):c),sx,sy);
     {const og=OBJCHARS.has(c)?objGround(m,x,y,c):c;const pg=PGROUND[OBJCHARS.has(og)||og==='X'?m.ground:og];if(pg)pg(m,x,y,sx,sy,OBJCHARS.has(og)?c:og)}
     if(isMt(c))mtTile(m,x,y,sx,sy);else if(c==='5')caveMouth(m,x,y,sx,sy);else if(m.hasMt)mtShadow(m,x,y,sx,sy);
@@ -5189,6 +5190,34 @@ function zmapBuild(o,opt={}){
   for(const w of o.warps||[])if(w.to&&MAPS[w.to])m.warp(w.x,w.y,w.w,w.h,w.to,w.tx,w.ty,w.dir);
   if(o.start)m.start=o.start;return m}
 
+
+// =============== WEGE: Autotiles mit transparentem Hintergrund ===============
+// Weg-Pixel werden aus den Originalkacheln bestimmt (Gras-, Sand- und Schnee-Variante vergleichen);
+// darunter liegt immer der echte Untergrund (Bodenebene oder Umgebung).
+const PATHC='=#hōÜ';const _pa={};
+function pathAlpha(base,k){const key=base+k;if(key in _pa)return _pa[key];
+  const A=TIDX[base+k],B1=TIDX[base+'S'+k],C1=TIDX[base+'W'+k];if(A===undefined||B1===undefined||!IMG.tiles||!IMG.tiles.complete)return null;
+  const mk=()=>{const c=document.createElement('canvas');c.width=c.height=16;return c};const cv=mk(),c2=mk(),c3=mk();const g=cv.getContext('2d'),g2=c2.getContext('2d'),g3=c3.getContext('2d');
+  const at=(gg,i)=>gg.drawImage(IMG.tiles,(i%16)*16,Math.floor(i/16)*16,16,16,0,0,16,16);at(g,A);at(g2,B1);if(C1!==undefined)at(g3,C1);
+  const a=g.getImageData(0,0,16,16),b=g2.getImageData(0,0,16,16),c=C1!==undefined?g3.getImageData(0,0,16,16):b;const mask=[];
+  for(let p=0;p<256;p++){const i=p*4;const d=(q)=>Math.abs(a.data[i]-q.data[i])+Math.abs(a.data[i+1]-q.data[i+1])+Math.abs(a.data[i+2]-q.data[i+2]);const on=d(b)<10&&d(c)<10;mask.push(on);if(!on)a.data[i+3]=0}
+  g.putImageData(a,0,0);cv.mask=mask;
+  cv.runs=[];for(let j=0;j<16;j++){let i=0;while(i<16){if(mask[j*16+i]){let e=i;while(e<16&&mask[j*16+e])e++;cv.runs.push([i,j,e-i]);i=e}else i++}}
+  cv.rim=[];for(let j=0;j<16;j++)for(let i=0;i<16;i++){if(!mask[j*16+i])continue;const out=(ii,jj)=>ii>=0&&jj>=0&&ii<16&&jj<16&&!mask[jj*16+ii];if(out(i-1,j)||out(i+1,j)||out(i,j-1)||out(i,j+1))cv.rim.push([i,j])}
+  return _pa[key]=cv}
+function pathUnder(m,x,y,c){if(m.base){const b=m.base[y]&&m.base[y][x];if(b&&!PATHC.includes(b)&&!OBJCHARS.has(b))return b}
+  const n={};for(let R=1;R<=4&&!Object.keys(n).length;R++)for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==R)continue;let k=cell(m,x+dx,y+dy);
+    if(k&&m.base&&(OBJCHARS.has(k)||PATHC.includes(k))){const b=m.base[y+dy]&&m.base[y+dy][x+dx];if(b)k=b}
+    if(!k||PATHC.includes(k)||OBJCHARS.has(k)||SOLID.has(k)||'OWwvHXM"eF123<>[]B&lI~4^Yß'.includes(k))continue;n[k]=(n[k]||0)+(dx&&dy?1:2)/R}
+  let best=null,bv=0;for(const k in n){const v=n[k]+(k===m.ground?.1:0);if(v>bv){bv=v;best=k}}if(best)return best;
+  const g=m.ground;return (g&&!PATHC.includes(g)&&!SOLID.has(g)&&!OBJCHARS.has(g))?g:'.'}
+function drawPathCell(m,x,y,sx,sy,c){const u=pathUnder(m,x,y,c);tile(groundTile(m,x,y,u),sx,sy);const pg=PGROUND[u];if(pg)pg(m,x,y,sx,sy,u);
+  const k=autoMask(m,x,y,c);
+  if(c==='='||c==='#'){const cv=pathAlpha(c==='='?'path':'cobble',k);if(cv){ctx.drawImage(cv,sx,sy,TS,TS);return}}
+  const sh=pathAlpha('path',k);if(!sh){tile(groundTile(m,x,y,c),sx,sy);const pc=PGROUND[c];if(pc)pc(m,x,y,sx,sy,c);return}
+  ctx.save();ctx.beginPath();for(const [i,j,w] of sh.runs)ctx.rect(sx+i*SC,sy+j*SC,w*SC,SC);ctx.clip();
+  const full=c==='='?TIDX.path15:c==='#'?TIDX.cobble15:groundTile(m,x,y,c);tile(full,sx,sy);const pc=PGROUND[c];if(pc)pc(m,x,y,sx,sy,c);ctx.restore();
+  ctx.fillStyle='rgba(20,16,10,.18)';for(const [i,j] of sh.rim)ctx.fillRect(sx+i*SC,sy+j*SC,SC,SC)}
 </script>
 </body>
 </html>
