@@ -1604,7 +1604,7 @@ function groundTile(m,x,y,c){const t=TIDX;
   switch(c){
     case '=':return t['path'+(GSUF[m.ground]||'')+autoMask(m,x,y,'=')];
     case '#':return t['cobble'+(GSUF[m.ground]||'')+autoMask(m,x,y,'#')];
-    case '~':case '4':return t[(m.sea?'sea':m.bog?'bogw':'water')+(Math.floor(world.anim/22)%3)+'_'+(m.indoor?15:autoMask(m,x,y,'~4B'+(m.toggle==='tide'&&!tgOn(m)?'2':'')))];
+    case '~':case '4':return t[(m.sea?'sea':m.bog?'bogw':'water')+(Math.floor(world.anim/22)%3)+'_'+(m.indoor?15:autoMask(m,x,y,'~4BȐ'+(m.toggle==='tide'&&!tgOn(m)?'2':'')))];
     case '^':return t['lava'+(Math.floor(world.anim/26)%3)+'_'+autoMask(m,x,y,'^B'+(m.toggle==='lava'?'12':''))];
     case '"':return t[({ash:'tallA',sand:'tallS',snow:'tallW',bog:'tallB'}[m.tall]||'tall')+(Math.floor(world.anim/40+x*.3)%2)];
     case ';':return t['ash'+(hsh(x,y)%7===0?2:hsh(x,y)%2)];
@@ -1638,13 +1638,14 @@ function doorWaterFix(m){if(m._dwf||m.indoor)return;m._dwf=1;
 function isCaveMap(m){return !!m&&!m.indoor&&(m.bg==='cave'||!!m.under||m.id==='kernhoehle')}
 function loadMap(id,x,y,dir){const m=MAPS[id];doorWaterFix(m);{const pm=world.map;if(pm&&pm!==m&&!isCaveMap(pm)&&isCaveMap(m)&&typeof G!=='undefined'&&G)G.escape={map:pm.id,x:G.x,y:G.y}}G.surf=false;if(m.plates)m.lit=new Set();if(m.crumbled){m.crumbled.forEach(([a,b])=>m.cells[b][a]='e');m.crumbled=[]}for(const k in G.flags){if(k.startsWith('rm_'+id+'_')){const [a,b]=k.slice(4+id.length).split('_').map(Number);if(m.in(a,b))m.cells[b][a]=m.ground}}
   if(m.hasMt===undefined)m.hasMt=m.cells.some(r=>r.some(isMt));
-  world.map=m;G.map=id;G.x=x;G.y=y;if(dir)G.dir=dir;world.px=x*TS;world.py=y*TS;world.moving=null;
+  world.map=m;G.map=id;G.x=x;G.y=y;G.hz=m.hgt?hOf(m,x,y):0;if(dir)G.dir=dir;world.px=x*TS;world.py=y*TS;world.moving=null;
   world.npcs=m.npcs.filter(n=>!n.cond||n.cond()).filter(n=>!G.flags['gone_'+n.id]).map(n=>Object.assign({},n,{ox:n.x,oy:n.y,px:n.x*TS,py:n.y*TS,t:rnd(120)}));
   cleanMap(m);fixStairs(m);if(typeof npcsOffSpawn==='function')npcsOffSpawn(m);markVisited(id);if(id==='ligaLobby')G.flags.sieg=1;if(typeof MUSIC_MAP!=='undefined'&&MUSIC_MAP[id])m.music=MUSIC_MAP[id];if(m.music)Audio_.play(m.music);
   if(!m.indoor||id==='arena'){world.banner={t:m.name,until:performance.now()+2200}}netPos()}
 function npcAt(x,y){return world.npcs.find(n=>n.x===x&&n.y===y&&!n.hidden)}
 function itemAt(x,y){return world.map.items.find(i=>i.x===x&&i.y===y&&!G.flags[i.flag])}
 function blocked(x,y,who){const m=world.map;const c=cell(m,x,y);
+  if(m.hgt&&hFace(m,x,y)&&!H_SPECIAL.includes(c)&&c!=='5')return true;
   if(c==='1'||c==='2'){if(!tgOpen(m,c))return !(who==='player'&&G.surf&&(m.toggle==='tide'||m.toggle==='water'))}
   else if(c==='3'){if(!gateOpen(m))return true}
   else if((c==='~'||c==='4')&&who==='player'&&G.surf){}
@@ -1891,11 +1892,12 @@ function objFlat(m,o,r){if(o._flat!==undefined)return o._flat;let f=false;
 // Starter-Podest ohne die bereits genommenen Sphären zeichnen (obere 8 Pixelreihen = Sphären)
 function drawPedestal(r,X,Y,mask){X=Math.round(X);Y=Math.round(Y);ctx.drawImage(IMG.objects,r[0],r[1]+8,r[2],r[3]-8,X,Y+8*SC,r[2]*SC,(r[3]-8)*SC);
   for(let i=0;i<3;i++)if(!(mask>>i&1))ctx.drawImage(IMG.objects,r[0]+16*i,r[1],16,8,X+16*i*SC,Y,16*SC,8*SC)}
-function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#101418';ctx.fillRect(0,0,W,H);
+function drawWorld(){const m=world.map;H_CAVESTY=m.hgt?hStyle(m):'';const [cx,cy]=camera();ctx.fillStyle='#101418';ctx.fillRect(0,0,W,H);
   const x0=Math.max(0,Math.floor(cx/TS)),y0=Math.max(0,Math.floor(cy/TS)),x1=Math.min(m.w-1,Math.ceil((cx+W)/TS)),y1=Math.min(m.h-1,Math.ceil((cy+H)/TS));
   const draws=[];
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=m.cells[y][x];const sx=x*TS-cx,sy=y*TS-cy;
     if(c==='W'||c==='w'||c==='v'){spr('wall_'+m.style+'_'+(c==='W'?'top':c==='w'?'bottom':'window'),sx,sy);continue}
+    if(m.hgt&&(H_SPECIAL.includes(c)||(c==='l'&&m.hgtOn))){hDrawGround(m,x,y,sx,sy);continue}
     if(PATHC.includes(c)&&!m.indoor&&c!==m.ground){drawPathCell(m,x,y,sx,sy,c);if(m.hasMt)mtShadow(m,x,y,sx,sy);continue}
     if(typeof FOREST!=='undefined'&&FOREST[c]){drawForestCell(m,x,y,sx,sy,c);continue}
     if(typeof CAVET!=='undefined'&&CAVET[c]){ctx.drawImage(caveTileCanvas(caveKey((i,j)=>m.in(i,j)?cell(m,i,j):null,x,y,c),hsh(x,y)%3),sx,sy,TS,TS);continue}
@@ -1908,6 +1910,7 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
     if(c==='3'&&!gateOpen(m))spr('crystalwall',sx,sy);
     if(c==='e'&&m.plates)drawPlate(sx,sy,G.flags.terraPlates||(m.lit&&m.lit.has(x+','+y)));
   }
+  if(m.hgt)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)hDrawCell(m,x,y,x*TS-cx,y*TS-cy);
   drawReflections(m,cx,cy);
   // Objekte aus Zeichen (Baeume, Buesche …) – erweiterter Bereich fuer hohe Sprites
   for(let y=y0;y<=Math.min(m.h-1,y1+3);y++)for(let x=Math.max(0,x0-1);x<=x1;x++){const c=m.cells[y][x];
@@ -1931,7 +1934,7 @@ function drawWorld(){const m=world.map;const [cx,cy]=camera();ctx.fillStyle='#10
   if(!world.hidePlayer)draws.push({y:pTop?1e9:world.py+TS,f:()=>{if(m.under){drawDiver(world.px-cx,world.py-cy);return}if(G.surf){spr('raft',world.px-cx-12,world.py-cy+18+Math.sin(world.anim/10)*2)}charSprite(G.look||'player',G.dir,G.surf?0:pf,world.px-cx,world.py+TS-24*SC-cy+2+hop-(G.surf?8:0));
     if(!m.under&&!G.surf)grassCover(m,'P',world.px,world.py,cx,cy);}});
   netDraws(draws,cx,cy,m);
-  draws.sort((a,b)=>a.y-b.y).forEach(d=>d.f());if(world.noFx)return;drawSplash(cx,cy);drawBiome(m,cx,cy);drawRain(m);netHud()
+  draws.sort((a,b)=>a.y-b.y).forEach(d=>d.f());hBridgeOver(m,cx,cy);if(world.noFx)return;drawSplash(cx,cy);drawBiome(m,cx,cy);drawRain(m);netHud()
   if(m.dark)drawDark(m,cx,cy);else if(m.fog)drawDark(m,cx,cy,'rgba(150,168,160,.88)',175);
   // Kristall-Glimmen ueber dem Gras (Atmosphaere)
   if(!m.indoor&&!m.dark){ctx.save();ctx.globalCompositeOperation='lighter';for(let k=0;k<14;k++){const t=world.anim/60+k*1.7;const x=((k*211+t*20)%(W+40))-20,y=((k*97)%H)+Math.sin(t)*20;ctx.fillStyle='rgba(122,242,230,'+(0.12+0.1*Math.sin(t*2))+')';ctx.fillRect(x,y,4,4)}ctx.restore()}
@@ -1958,11 +1961,13 @@ function tryMove(dir){if(world.moving)return;const [dx,dy]=DIRV[dir];const nx=G.
   const door=m.warps.find(w=>w.door&&w.x===nx&&w.y===ny);
   if(door){if(door.cond&&!door.cond()){runScriptFn(()=>say(door.msg||'Die Tür ist verschlossen.'));return}Audio_.sfx('door');doWarp(door);return}
   {const cw=m.warps.find(w=>!w.door&&w.cond&&nx>=w.x&&nx<w.x+(w.w||1)&&ny>=w.y&&ny<w.y+(w.h||1));if(cw&&!cw.cond()){runScriptFn(()=>say(cw.msg||'Hier geht es noch nicht weiter.'));return}}
-  if(cell(m,nx,ny)==='l'&&dir==='down'&&!blocked(nx,ny+1,'player')){world.moving={fx:G.x,fy:G.y,tx:nx,ty:ny+1,t:0,hop:1,spd:.06};G.x=nx;G.y=ny+1;return}
+  {let _ly=ny+1;while(m.hgt&&cell(m,nx,_ly)==='l'&&_ly<m.h-1)_ly++;if(cell(m,nx,ny)==='l'&&dir==='down'&&!blocked(nx,_ly,'player')&&hLand(m,nx,_ly,G.hz)){world.moving={fx:G.x,fy:G.y,tx:nx,ty:_ly,t:0,hop:1,spd:.06/(_ly-ny)};G.x=nx;G.y=_ly;G.hz=hOf(m,G.x,G.y);return}}
+  {const ld=H_LEDGE[cell(m,nx,ny)];if(ld&&ld===dir&&m.in(nx+dx,ny+dy)&&!blocked(nx+dx,ny+dy,'player')&&hLand(m,nx+dx,ny+dy,G.hz)){world.moving={fx:G.x,fy:G.y,tx:nx+dx,ty:ny+dy,t:0,hop:1,spd:.06};G.x=nx+dx;G.y=ny+dy;G.hz=hOf(m,G.x,G.y);return}}
+  let _nz=null;if(m.hgt&&m.in(nx,ny)){_nz=hPass(m,G.x,G.y,nx,ny,G.hz);if(_nz===false){if(!world.bumpT||performance.now()>world.bumpT){Audio_.sfx('bump');world.bumpT=performance.now()+260}return}}
   if(!m.in(nx,ny)||blocked(nx,ny,'player')){if(!world.bumpT||performance.now()>world.bumpT){Audio_.sfx('bump');world.bumpT=performance.now()+260}return}
-  world.moving={fx:G.x,fy:G.y,tx:nx,ty:ny,t:0,spd:m.bike?.16:held.run&&G.bag['Sprintschuhe']?.13:.075,dir,from:cell(m,G.x,G.y),fx0:G.x,fy0:G.y};G.x=nx;G.y=ny;netPos()}
+  world.moving={fx:G.x,fy:G.y,tx:nx,ty:ny,t:0,spd:m.bike?.16:held.run&&G.bag['Sprintschuhe']?.13:.075,dir,from:cell(m,G.x,G.y),fx0:G.x,fy0:G.y};G.x=nx;G.y=ny;if(_nz!==null)G.hz=_nz;netPos()}
 function forceMove(dir,kind){const [dx,dy]=DIRV[dir];const nx=G.x+dx,ny=G.y+dy;const m=world.map;
-  if(!m.in(nx,ny)||blocked(nx,ny,'player'))return false;world.moving={fx:G.x,fy:G.y,tx:nx,ty:ny,t:0,spd:kind==='slide'?.16:kind==='wind'?.14:.05,dir,slide:kind,from:cell(m,G.x,G.y),fx0:G.x,fy0:G.y};G.x=nx;G.y=ny;return true}
+  if(!m.in(nx,ny)||blocked(nx,ny,'player'))return false;let _nz=null;if(m.hgt){_nz=hPass(m,G.x,G.y,nx,ny,G.hz);if(_nz===false)return false}world.moving={fx:G.x,fy:G.y,tx:nx,ty:ny,t:0,spd:kind==='slide'?.16:kind==='wind'?.14:.05,dir,slide:kind,from:cell(m,G.x,G.y),fx0:G.x,fy0:G.y};G.x=nx;G.y=ny;if(_nz!==null)G.hz=_nz;return true}
 function lastStep(){return world.lastMv}
 // Gift außerhalb des Kampfes: alle 4 Schritte 1 KP, nie unter 1 KP; die Vergiftung bleibt bestehen
 function poisonStep(){if(G.steps%4)return;let hit=false;for(const mm of G.team)if(mm.status==='psn'&&mm.hp>1){mm.hp--;hit=true}if(hit){world.psnFlash=performance.now();try{Audio_.sfx('hit')}catch(e){}}}
@@ -1996,7 +2001,7 @@ function updateWorld(){world.anim++;
   for(const n of world.npcs){
     if(n.mv){n.mv.t+=n.mv.spd;n.px=(n.mv.fx+(n.x-n.mv.fx)*Math.min(1,n.mv.t))*TS;n.py=(n.mv.fy+(n.y-n.mv.fy)*Math.min(1,n.mv.t))*TS;n.walk=(n.walk||0)+n.mv.spd;if(n.mv.t>=1){const r=n.mv.res;n.mv=null;n.walk=0;r&&r()}}
     else if(n.wander&&!world.lock&&!LAYERS.length&&!scriptRunning){n.t--;if(n.t<=0){n.t=90+rnd(160);const d=['up','down','left','right'][rnd(4)];const [dx,dy]=DIRV[d];n.dir=d;
-      if(Math.abs(n.x+dx-n.ox)<=2&&Math.abs(n.y+dy-n.oy)<=2&&!blocked(n.x+dx,n.y+dy,'npc')&&!(G.x===n.x+dx&&G.y===n.y+dy)&&!(typeof isSpawn==='function'&&isSpawn(world.map,n.x+dx,n.y+dy)))moveNpc(n,d)}}}
+      if(Math.abs(n.x+dx-n.ox)<=2&&Math.abs(n.y+dy-n.oy)<=2&&!blocked(n.x+dx,n.y+dy,'npc')&&(!world.map.hgt||hPass(world.map,n.x,n.y,n.x+dx,n.y+dy,null)!==false)&&!(G.x===n.x+dx&&G.y===n.y+dy)&&!(typeof isSpawn==='function'&&isSpawn(world.map,n.x+dx,n.y+dy)))moveNpc(n,d)}}}
   if(world.moving){const mv=world.moving;mv.t+=mv.spd;world.px=(mv.fx+(mv.tx-mv.fx)*Math.min(1,mv.t))*TS;world.py=(mv.fy+(mv.ty-mv.fy)*Math.min(1,mv.t))*TS;
     if(mv.t>=1){world.lastMv=mv;world.moving=null;world.px=G.x*TS;world.py=G.y*TS;stepDone();
       // Eis, Treibsand, Wind: solange weiter gerutscht/gezogen wird, keine Eingaben annehmen
@@ -2027,6 +2032,7 @@ function diveCheck(){const m=world.map;
       world.lock++;await fadeOut();loadMap(d.to,d.tx,d.ty,'down');G.surf=true;world.lock--;await fadeIn()});return true}}
   return false}
 function interact(){const [dx,dy]=DIRV[G.dir];let x=G.x+dx,y=G.y+dy;const m=world.map;
+  if(m.hgt&&m.in(x,y)&&hOf(m,x,y)!==G.hz&&!hStairAxis(m,x,y)&&!hStairAxis(m,G.x,G.y)&&m.cells[y][x]!==H_BRIDGE&&m.cells[G.y][G.x]!==H_BRIDGE&&!hFace(m,x,y))return;
   let n=npcAt(x,y);
   if(!n){const over=world.npcs.find(k=>k.over&&k.x===x+dx&&k.y===y+dy);if(over&&SOLID.has(cell(m,x,y)))n=over}
   if(n){talkTo(n);return}
@@ -2087,7 +2093,7 @@ function talkTo(n){const opp={up:'down',down:'up',left:'right',right:'left'};if(
   if(n.run){runScript(n.run,n);return}
   runScriptFn(()=>say(n.text));}
 function checkTrainers(){for(const n of world.npcs){if(!n.trainer||G.flags['def_'+n.id]||n.hidden)continue;const [dx,dy]=DIRV[n.dir];
-  for(let k=1;k<=(n.sight||3);k++){const x=n.x+dx*k,y=n.y+dy*k;if(x===G.x&&y===G.y){runScriptFn(async()=>{n.bang=1;Audio_.sfx('sel');Audio_.play('trainer');await wait(600);n.bang=0;
+  for(let k=1;k<=(n.sight||3);k++){const x=n.x+dx*k,y=n.y+dy*k;if(world.map.hgt&&hPass(world.map,x-dx,y-dy,x,y,null)===false)break;if(x===G.x&&y===G.y){runScriptFn(async()=>{n.bang=1;Audio_.sfx('sel');Audio_.play('trainer');await wait(600);n.bang=0;
       for(let s=1;s<k;s++)await moveNpc(n,n.dir);await trainerBattle(n)});return true}
     if(SOLID.has(cell(world.map,x,y))||npcAt(x,y))break}}
   return false}
@@ -5189,6 +5195,7 @@ function zmapBuild(o,opt={}){
     enc:(o.enc&&(o.enc.list||[]).length)?{rate:o.enc.rate,list:o.enc.list.filter(e=>SP[e[0]]).map(e=>[e[0],e[1],e[2],e[3]]),floor:o.enc.floor||undefined,floorRate:o.enc.floor?o.enc.rate:undefined}:null});
   o.rows.forEach((r,y)=>[...r].forEach((c,x)=>m.cells[y][x]=c));
   if(o.base){m.base=o.base.map(r=>[...r]);}
+  m.hgt=Array.from({length:o.h},(_,y)=>Array.from({length:o.w},(_,x)=>{const r=o.height&&o.height[y];const v=r?parseInt(r[x],10):0;return v>0?Math.min(9,v):0}));m.hgtOn=m.hgt.some(r=>r.some(v=>v>0));if(o.cliff)m.cliff=o.cliff;
   if(o.region&&o.region<4)m.region=o.region;const f=o.flags||{};['dark','fog','rain','night'].forEach(k=>{if(f[k])m[k]=1});if(f.bike||o.kind==='bike')m.bike=1;if(f.cave||o.kind==='cave')m.cave=1;
   for(const b of o.blds||[]){m.bld(b.name,b.x,b.y,b.to&&b.to.map?[b.to.map,b.to.x,b.to.y]:null)}
   for(const ob of o.objs||[])m.objs.push({s:ob.s,x:ob.x,y:ob.y});
@@ -5389,7 +5396,7 @@ function caveKey(get,x,y,c){const g=(i,j)=>{const v=get(i,j);return v===null?c:v
   if(c==='ɥ'||c==='ɤ'){const s=v=>'ɥɤ'.includes(v);return c+(s(g(x-1,y))?1:0)+(s(g(x+1,y))?1:0)+(s(g(x,y-1))?0:1)+(s(g(x,y+1))?1:0)}
   if(c==='ǝ'){const s=v=>v==='ǝ';return 'e'+(s(g(x,y-1))?1:0)+(s(g(x+1,y))?1:0)+(s(g(x,y+1))?1:0)+(s(g(x-1,y))?1:0)}
   return c}
-function caveTileCanvas(key,v){return ptile('cv_'+key+'_'+v,(g)=>{const P=CPAL;let r=v*97+key.length*13+key.charCodeAt(key.length-1);const rnd=()=>{r=(r*1103515245+12345)&0x7fffffff;return r/0x7fffffff};
+function caveTileCanvas(key,v){const _cs=(typeof H_CAVESTY!=='undefined'&&H_CAVESTY)||'';return ptile('cv_'+key+'_'+v+_cs,(g)=>{const P=(_cs&&CPALS[_cs])||CPAL;let r=v*97+key.length*13+key.charCodeAt(key.length-1);const rnd=()=>{r=(r*1103515245+12345)&0x7fffffff;return r/0x7fffffff};
   const T=key[0],b=key.slice(1).split('').map(Number);
   if(T==='w'){const [N,E,S,W,N2]=b;
     if(S){// Felsdecke
@@ -5417,6 +5424,177 @@ function caveTileCanvas(key,v){return ptile('cv_'+key+'_'+v,(g)=>{const P=CPAL;l
 if(typeof PGROUND!=='undefined')for(const c in CAVET)PGROUND[c]=(m,x,y,sx,sy)=>ctx.drawImage(caveTileCanvas(caveKey((i,j)=>m.in(i,j)?cell(m,i,j):null,x,y,c),hsh(x,y)%3),sx,sy,TS,TS);
 
 for(const c of CAVE_SOLID)SOLID.add(c);
+// =============== HÖHENEBENEN: echte Höhen mit Klippen, Treppen, Leitern, Sprungkanten und Hochbrücken ===============
+// Jede Zelle einer Maker-Karte hat eine Höhe (0–4, Ebene „Höhe“ im Maker). Höhere Flächen bekommen automatisch
+// an der Südseite eine Klippenwand (je Höhenstufe eine Kachel), an den übrigen Seiten eine Kante und werfen Schatten.
+// Zwischen verschiedenen Höhen kommt man nur über
+//   Ȟ Treppe   – in der Klippenwand senkrecht begehbar, am Seitenrand einer Fläche waagerecht
+//   ȸ Leiter   – nur senkrecht (in Klippenwänden)
+//   ȴ ȵ        – Sprungkanten nach links/rechts (nur in Pfeilrichtung, wie die Sprungkante nach unten „l“)
+//   Ȑ Hochbrücke – oben quer über Schluchten (nur in Brückenrichtung), unten läuft man darunter durch
+//   5 Höhleneingang – kann in der untersten Reihe einer Klippenwand liegen (nur von unten betretbar)
+const H_STAIR='Ȟ',H_LADDER='ȸ',H_BRIDGE='Ȑ',H_LEDGE={'ȴ':'left','ȵ':'right'};
+const H_SPECIAL='ȞȸȐȴȵ';
+// Wände, Wald, Gebäude und die Sprungkante nach unten bilden selbst keine Klippenwand (sie sind ohnehin fest)
+const H_NOFACE='ƟOWwvƒƭǩɱƙlX';
+const H_LABEL={'Ȟ':'Treppe (Höhe)','ȸ':'Leiter','Ȑ':'Hochbrücke','ȴ':'Sprungkante ←','ȵ':'Sprungkante →'};
+SOLID.add('ȴ');SOLID.add('ȵ');
+const HSTY={
+  erde:{face:'#8b6b4c',face2:'#7a5d40',face3:'#9d7d5a',faceD:'#5b4331',faceHi:'#bb976d',crack:'#4b3627',out:'#3a2a1e',
+        lip:'#5ea04e',lipD:'#3e7c3d',lipHi:'#8fcf6b',rim:'#2f5f36',rimHi:'#9fd47a',shadow:'rgba(18,32,20,.34)',
+        step:'#c2a57c',stepD:'#866a4a',stepE:'#5b4331'},
+  fels:{face:'#6c6478',face2:'#5c5568',face3:'#7c748a',faceD:'#403a4b',faceHi:'#9a91ab',crack:'#352f3e',out:'#27222e',
+        lip:'#8b84a0',lipD:'#5e5770',lipHi:'#b4add0',rim:'#2b2633',rimHi:'#a59dc0',shadow:'rgba(10,8,16,.38)',
+        step:'#a49cb6',stepD:'#6a6279',stepE:'#403a4b'},
+  eis:{face:'#7fb3d6',face2:'#6aa0c8',face3:'#9cc9e6',faceD:'#4b7ea8',faceHi:'#d6f0ff',crack:'#3d6a92',out:'#2f5578',
+        lip:'#eef8ff',lipD:'#bcdcf0',lipHi:'#ffffff',rim:'#5b8fb8',rimHi:'#f4fbff',shadow:'rgba(30,60,100,.30)',
+        step:'#d9eefb',stepD:'#8fbbd9',stepE:'#4b7ea8'},
+  sand:{face:'#c79a5e',face2:'#b5884f',face3:'#d8ad70',faceD:'#8d6436',faceHi:'#efcb8f',crack:'#7a5530',out:'#5e4022',
+        lip:'#e3c07f',lipD:'#b99257',lipHi:'#fbe2a8',rim:'#8d6436',rimHi:'#fbe2a8',shadow:'rgba(60,35,10,.28)',
+        step:'#f0d39b',stepD:'#b5884f',stepE:'#8d6436'}};
+const H_WOOD={wood:'#a8743e',woodD:'#6e4a26',woodHi:'#d7a161',gap:'#3c2814',rope:'#ead7a0',ropeD:'#a88c55',post:'#5a3a1c'};
+function hStyle(m){if(m.cliff&&HSTY[m.cliff])return m.cliff;const g=m.ground;
+  if('si'.includes(g)||g==='ŵ')return 'eis';if(':ŗöä'.includes(g))return 'sand';if(m.cave||m.bg==='cave'||';kz'.includes(g))return 'fels';return 'erde'}
+function hOf(m,x,y){const H=m.hgt;if(!H)return 0;x=x<0?0:x>=m.w?m.w-1:x;y=y<0?0:y>=m.h?m.h-1:y;return H[y][x]}
+// Klippenwand: die untersten (Höhenunterschied) Reihen einer höheren Fläche. Wert = Abfall*8 + Abstand zur Kante (1 = unterste Reihe)
+function hPrep(m){if(m._hp&&m._hp.H===m.hgt)return m._hp;const F=[];
+  for(let y=0;y<m.h;y++){const r=new Array(m.w).fill(0);for(let x=0;x<m.w;x++){const h=m.hgt[y][x];if(h<=0||H_NOFACE.includes(m.cells[y][x]))continue;
+      for(let d=1;d<=5;d++){const yy=y+d;if(yy>=m.h)break;const hv=m.hgt[yy][x];if(hv===h)continue;if(hv<h){const drop=h-hv;if(d<=drop)r[x]=drop*8+d}break}}F.push(r)}
+  return m._hp={H:m.hgt,F,br:{}}}
+function hFace(m,x,y){if(!m.hgt||x<0||y<0||x>=m.w||y>=m.h)return 0;return hPrep(m).F[y][x]}
+function hStairAxis(m,x,y){if(!m.in(x,y))return null;const c=m.cells[y][x];if(c!==H_STAIR&&c!==H_LADDER)return null;if(c===H_LADDER||hFace(m,x,y))return 'v';
+  const h=hOf(m,x,y);if((x>0&&hOf(m,x-1,y)!==h)||(x<m.w-1&&hOf(m,x+1,y)!==h))return 'h';return 'v'}
+// Hochbrücke: zusammenhängende Brückenfelder; Richtung und Deckhöhe ergeben sich aus den Enden
+function hBridge(m,x,y){const P=hPrep(m);const k0=x+','+y;if(P.br[k0])return P.br[k0];
+  const comp=[],seen=new Set([k0]),q=[[x,y]];while(q.length){const [a,b]=q.pop();comp.push([a,b]);
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=a+dx,ny=b+dy,k=nx+','+ny;if(!seen.has(k)&&m.in(nx,ny)&&m.cells[ny][nx]===H_BRIDGE){seen.add(k);q.push([nx,ny])}}}
+  const eh=[],ev=[];let x0=1e9,x1=-1,y0=1e9,y1=-1;
+  for(const [a,b] of comp){x0=Math.min(x0,a);x1=Math.max(x1,a);y0=Math.min(y0,b);y1=Math.max(y1,b);
+    for(const [dx,dy,arr] of [[1,0,eh],[-1,0,eh],[0,1,ev],[0,-1,ev]]){const nx=a+dx,ny=b+dy;if(!m.in(nx,ny)||m.cells[ny][nx]===H_BRIDGE||hFace(m,nx,ny))continue;arr.push(hOf(m,nx,ny))}}
+  const mx=a=>a.length?Math.max(...a):-1;const axis=mx(eh)>mx(ev)?'h':mx(ev)>mx(eh)?'v':(x1-x0>=y1-y0?'h':'v');
+  const r={axis,deck:Math.max(0,axis==='h'?mx(eh):mx(ev)),x0,x1,y0,y1};comp.forEach(([a,b])=>P.br[a+','+b]=r);return r}
+// Darf man von (fx,fy) nach (tx,ty)? Ergebnis: neue Höhe der Figur oder false. z = aktuelle Höhe (wichtig auf Brücken)
+function hPass(m,fx,fy,tx,ty,z){if(!m.hgt)return 0;if(!m.in(tx,ty))return false;const ax=fx!==tx?'h':'v';
+  const cf=m.in(fx,fy)?m.cells[fy][fx]:'',ct=m.cells[ty][tx];const hf=hOf(m,fx,fy),ht=hOf(m,tx,ty);const ff=hFace(m,fx,fy),ft=hFace(m,tx,ty);
+  const bf=cf===H_BRIDGE?hBridge(m,fx,fy):null;const zf=bf&&z!=null?z:hf;
+  if(bf&&zf===bf.deck&&bf.deck!==hf){// oben auf der Brücke: nur in Brückenrichtung weiter
+    if(ax!==bf.axis)return false;if(ct===H_BRIDGE)return hBridge(m,tx,ty).deck;if(ft)return false;return ht===bf.deck?ht:false}
+  if(ct===H_BRIDGE){const b=hBridge(m,tx,ty);if(zf===b.deck&&ax===b.axis&&(bf||!ff))return b.deck;// auf die Brücke
+    if(!ft&&!ff&&ht===zf)return ht;return false}// darunter durch
+  const sf=hStairAxis(m,fx,fy),st=hStairAxis(m,tx,ty);
+  if(st){if(st!==ax){if(sf||ff||ht!==hf)return false}else if(ff&&!sf&&cf!=='5')return false;return ht}
+  if(sf){if(sf===ax){if(ft&&ct!=='5')return false;return ht}if(ft||ht!==hf)return false;return ht}
+  if(ft){if(ct==='5'&&ax==='v'&&ty<fy&&(ft&7)===1)return ht;return false}
+  if(ff){if(cf==='5'&&ax==='v'&&ty>fy)return ht;return ht===hf?ht:false}
+  return ht===zf?ht:false}
+// Sprungkanten (auch die alte nach unten): Landefeld darf nicht höher liegen und keine Wand sein
+function hLand(m,x,y,z){if(!m.hgt)return true;return !hFace(m,x,y)&&hOf(m,x,y)<=(z==null?99:z)}
+
+// ---------- Grafik ----------
+function hRnd(seed){let r=seed>>>0||1;return ()=>{r=(r*1103515245+12345)&0x7fffffff;return r/0x7fffffff}}
+// Klippenwand: top = oberste Reihe (Kante mit Überhang), bot = unterste Reihe (Fuß), L/R = offene Seiten
+function hFaceCanvas(sty,top,bot,L,R,v,grass){return ptile('hf_'+sty+top+bot+L+R+v+grass,(g)=>{const P=HSTY[sty];const rnd=hRnd(v*7919+(top?3:0)+(bot?5:0)+1);
+  px(g,0,0,P.face,16,16);
+  // Gesteinsschichten: leicht gewellte waagerechte Fugen, darunter Licht, darüber Schatten
+  for(let y=3+(v&1);y<16;y+=5){let yy=y;for(let x=0;x<16;x++){if(rnd()<.18)yy+=rnd()<.5?-1:1;yy=Math.max(y-1,Math.min(y+1,yy));px(g,x,yy,P.face2);px(g,x,yy+1,P.face3)}}
+  // senkrechte Risse
+  for(let k=0;k<2;k++){let x=2+Math.floor(rnd()*12);const y0=Math.floor(rnd()*8),len=4+Math.floor(rnd()*7);for(let y=y0;y<Math.min(16,y0+len);y++){px(g,x,y,P.crack);if(rnd()<.3)x+=rnd()<.5?-1:1;x=Math.max(1,Math.min(14,x))}}
+  // Lichtflecken / Körnung
+  for(let k=0;k<7;k++)px(g,Math.floor(rnd()*16),Math.floor(rnd()*16),k%2?P.faceHi:P.face3);
+  for(let k=0;k<4;k++)px(g,Math.floor(rnd()*16),Math.floor(rnd()*16),P.faceD);
+  if(top){// Abbruchkante oben: Überhang (Gras/Schnee/Fels) mit unregelmäßiger Unterkante
+    const c1=grass?P.lip:P.lip,c2=grass?P.lipD:P.lipD;for(let x=0;x<16;x++){const d=2+((x*5+v*3)%3===0?1:0)+(rnd()<.25?1:0);px(g,x,0,grass?P.lipHi:P.faceHi);px(g,x,1,c1,1,d-1);px(g,x,d,c2);px(g,x,d+1,P.faceD)}}
+  if(bot){// Fuß: dunkler Übergang + Geröll
+    px(g,0,14,P.faceD,16,1);px(g,0,15,P.out,16,1);for(let k=0;k<4;k++){const x=Math.floor(rnd()*14);px(g,x,13,P.face3,2,1);px(g,x,14,P.face2,2,1)}}
+  if(L){px(g,0,0,P.out,1,16);px(g,1,top?2:0,P.faceHi,1,16-(top?2:0)-(bot?2:0));if(top)px(g,0,0,'rgba(0,0,0,0)',1,1)}
+  if(R){px(g,15,0,P.out,1,16);px(g,14,top?2:0,P.faceD,1,16-(top?2:0)-(bot?2:0))}
+  if(L&&top){g.clearRect(0,0,1,1)}if(R&&top){g.clearRect(15,0,1,1)}})}
+// Kanten auf einer Fläche (mask: 1=N tiefer, 2=O tiefer, 4=S Abbruch, 8=W tiefer, 16..128 innere Ecken NO,SO,SW,NW)
+function hRimCanvas(sty,mask,grass){return ptile('hr_'+sty+mask+grass,(g)=>{const P=HSTY[sty];const rim=grass?P.rim:P.rim,hi=grass?P.rimHi:P.rimHi;
+  if(mask&1){px(g,0,0,rim,16,1);px(g,0,1,hi,16,1)}
+  // Seitenkanten: schmale Felsflanke zur tieferen Seite
+  if(mask&8){px(g,0,0,P.out,1,16);px(g,1,0,P.faceD,1,16);px(g,2,0,P.face,1,16);px(g,3,0,rim,1,16);px(g,4,0,hi,1,16);for(let y=2;y<16;y+=5)px(g,1,y,P.face3,2,1)}
+  if(mask&2){px(g,15,0,P.out,1,16);px(g,14,0,P.faceD,1,16);px(g,13,0,P.face2,1,16);px(g,12,0,rim,1,16);px(g,11,0,'rgba(0,0,0,.12)',1,16);for(let y=4;y<16;y+=5)px(g,13,y,P.face3,2,1)}
+  if(mask&4){px(g,0,14,hi,16,1);px(g,0,15,P.lipD,16,1)}
+  if(mask&128){px(g,0,0,P.out,4,1);px(g,0,1,P.faceD,3,1);px(g,0,2,P.face,2,1)}if(mask&16){px(g,12,0,P.out,4,1);px(g,13,1,P.faceD,3,1);px(g,14,2,P.face2,2,1)}
+  if((mask&1)&&(mask&8)){px(g,0,0,P.out,5,1)}if((mask&1)&&(mask&2)){px(g,11,0,P.out,5,1)}
+  if(mask&64){px(g,0,15,P.lipD,2,1)}if(mask&32){px(g,14,15,P.lipD,2,1)}
+  if((mask&9)===9){px(g,0,0,'rgba(0,0,0,0)',1,1)}})}
+// Schatten der höheren Fläche auf tieferem Boden (1=von N, 2=von O, 8=von W)
+function hShadeCanvas(sty,mask){return ptile('hs_'+sty+mask,(g)=>{const P=HSTY[sty];g.fillStyle=P.shadow;
+  if(mask&1){g.fillRect(0,0,16,3);g.globalAlpha=.55;g.fillRect(0,3,16,2);g.globalAlpha=1}
+  if(mask&8){g.fillRect(0,(mask&1)?5:0,2,16);g.globalAlpha=.5;g.fillRect(2,(mask&1)?5:0,1,16);g.globalAlpha=1}
+  if(mask&2){g.globalAlpha=.6;g.fillRect(15,(mask&1)?5:0,1,16);g.globalAlpha=1}})}
+// Treppe: kind v (senkrecht, in Klippe) / h (waagerecht, am Seitenrand); top/bot für Ab-/Antritt
+function hStairCanvas(sty,ax,top,bot,onFace,eA,eB){return ptile('hst_'+sty+ax+top+bot+onFace+eA+eB,(g)=>{const P=HSTY[sty];
+  // eA/eB: äußere Seite links/rechts (senkrecht) bzw. oben/unten (waagerecht) – nur dort Wangen, damit breite Treppen durchgehend wirken
+  if(ax==='v'){const x0=eA?3:0,x1=eB?13:16;if(eA){px(g,1,0,P.out,1,16);px(g,2,0,P.stepE,1,16)}if(eB){px(g,14,0,P.out,1,16);px(g,13,0,P.stepE,1,16)}
+    for(let y=0;y<16;y+=4){px(g,x0,y,P.step,x1-x0,2);px(g,x0,y+2,P.stepD,x1-x0,1);px(g,x0,y+3,P.stepE,x1-x0,1);px(g,x0,y,P.faceHi,x1-x0,1)}
+    if(top){px(g,x0,0,P.step,x1-x0,1)}if(bot){px(g,eA?1:0,15,'rgba(0,0,0,.35)',(eB?15:16)-(eA?1:0),1)}}
+  else{const y0=eA?3:0,y1=eB?13:16;if(eA){px(g,0,1,P.out,16,1);px(g,0,2,P.stepE,16,1)}if(eB){px(g,0,14,P.out,16,1);px(g,0,13,P.stepE,16,1)}
+    for(let x=0;x<16;x+=4){px(g,x,y0,P.step,2,y1-y0);px(g,x+2,y0,P.stepD,1,y1-y0);px(g,x+3,y0,P.stepE,1,y1-y0);px(g,x,y0,P.faceHi,1,y1-y0)}}})}
+function hLadderCanvas(){return ptile('hld',(g)=>{const W=H_WOOD;px(g,3,0,W.woodD,2,16);px(g,11,0,W.woodD,2,16);px(g,3,0,W.wood,1,16);px(g,11,0,W.wood,1,16);
+  for(let y=2;y<16;y+=4){px(g,5,y,W.wood,6,1);px(g,5,y+1,W.woodD,6,1)}px(g,3,15,'rgba(0,0,0,.3)',10,1)})}
+// Hochbrücke: Planken quer zur Laufrichtung, Seile/Geländer an den Seiten, Pfosten an den Enden
+function hBridgeCanvas(ax,s0,s1,eA,eB){if(eA==null){eA=1;eB=1}return ptile('hbr_'+ax+s0+s1+eA+eB,(g)=>{const W=H_WOOD;
+  if(ax==='h'){const y0=eA?3:0,y1=eB?13:16;px(g,0,y0,W.gap,16,y1-y0);for(let x=0;x<16;x+=4){px(g,x,y0,W.wood,3,y1-y0);px(g,x,y0,W.woodHi,3,1);px(g,x,y1-1,W.woodD,3,1);px(g,x+2,y0+1,W.woodD,1,y1-y0-2)}
+      if(eA){px(g,0,1,W.ropeD,16,1);px(g,0,2,W.rope,16,1)}if(eB){px(g,0,13,W.rope,16,1);px(g,0,14,W.ropeD,16,1);px(g,0,15,'rgba(0,0,0,.28)',16,1)}
+      if(s0){if(eA)px(g,0,0,W.post,2,4);if(eB)px(g,0,12,W.post,2,4)}if(s1){if(eA)px(g,14,0,W.post,2,4);if(eB)px(g,14,12,W.post,2,4)}}
+  else{const x0=eA?3:0,x1=eB?13:16;px(g,x0,0,W.gap,x1-x0,16);for(let y=0;y<16;y+=4){px(g,x0,y,W.wood,x1-x0,3);px(g,x0,y,W.woodHi,x1-x0,1);px(g,x0,y+2,W.woodD,x1-x0,1)}
+      if(eA){px(g,1,0,W.ropeD,1,16);px(g,2,0,W.rope,1,16)}if(eB){px(g,13,0,W.rope,1,16);px(g,14,0,W.ropeD,1,16);px(g,15,0,'rgba(0,0,0,.25)',1,16)}
+      if(s0){if(eA)px(g,0,0,W.post,4,2);if(eB)px(g,12,0,W.post,4,2)}if(s1){if(eA)px(g,0,13,W.post,4,3);if(eB)px(g,12,13,W.post,4,3)}}})}
+// Sprungkante nach links/rechts: Absatz an der Sprungseite
+function hLedgeCanvas(sty,dir,grass){return ptile('hle_'+sty+dir+grass,(g)=>{const P=HSTY[sty];if(dir==='down'){px(g,0,10,P.face,16,6);px(g,0,13,P.face2,16,1);px(g,0,9,grass?P.lipD:P.lipD,16,1);px(g,0,8,grass?P.lip:P.lip,16,1);px(g,0,7,grass?P.lipHi:P.lipHi,16,1);px(g,0,15,P.out,16,1);for(let x=1;x<16;x+=5)px(g,x,11,P.faceHi,2,1);return}const L=dir==='left';const x0=L?0:11;
+  px(g,x0,0,P.face,5,16);for(let y=2;y<16;y+=4){px(g,x0,y,P.face2,5,1)}px(g,L?4:11,0,grass?P.lip:P.lip,1,16);px(g,L?5:10,0,grass?P.lipHi:P.lipHi,1,16);
+  px(g,L?0:15,0,P.out,1,16);for(let y=1;y<16;y+=5)px(g,L?2:13,y,P.faceHi,1,2)})}
+// Sprungkante nach unten auf Höhenkarten: glatter Absatz (oben Kante mit Überhang), auch über mehrere Reihen
+function hLedgeColCanvas(sty,top,bot,grass){return ptile('hlc_'+sty+top+bot+grass,(g)=>{const P=HSTY[sty];px(g,0,0,P.face3,16,16);
+  for(let y=(top?7:2);y<16;y+=5){px(g,0,y,P.face,16,1);px(g,0,y+1,P.faceHi,16,1)}
+  for(let x=2;x<16;x+=6)px(g,x,top?9:1,P.face2,1,4);
+  if(top){px(g,0,0,'rgba(0,0,0,0)',16,1);g.clearRect(0,0,16,3);px(g,0,3,P.lipHi,16,1);px(g,0,4,P.lip,16,2);px(g,0,6,P.lipD,16,1)}
+  if(bot){px(g,0,14,P.faceD,16,1);px(g,0,15,P.out,16,1)}
+  // kleine Pfeilmarke: hier kann man hinunterspringen
+  const cy=top?9:6;px(g,7,cy,P.faceHi,2,3);px(g,6,cy+2,P.faceHi,4,1);px(g,7,cy+3,P.faceHi,2,1)})}
+function hGrassy(m,x,y){const c=(m.base&&m.base[y]&&m.base[y][x])||m.cells[y][x];return '."*+%pƒ'.includes(c)||(c===' '&&m.ground==='.')||(!m.base&&m.ground==='.')}
+function hUnder(m,x,y){const b=m.base&&m.base[y]&&m.base[y][x];if(b&&!H_SPECIAL.includes(b)&&!OBJCHARS.has(b)&&!(typeof PATHC!=='undefined'&&PATHC.includes(b)))return b;return m.ground||'.'}
+function hDrawGround(m,x,y,sx,sy){const u=hUnder(m,x,y);if(typeof OVL_CH!=='undefined'&&OVL_CH.includes(u)&&!m.indoor)drawOverlayGround(m,x,y,sx,sy,u);else{tile(groundTile(m,x,y,u),sx,sy);const pg=PGROUND[u];if(pg)pg(m,x,y,sx,sy,u)}}
+// Überlagerung je Zelle: Klippenwand, Kanten, Schatten, dann Treppen/Leitern/Brücken/Sprungkanten
+function hDrawCell(m,x,y,sx,sy){const sty=hStyle(m),h=hOf(m,x,y),f=hFace(m,x,y),c=m.cells[y][x];
+  if(c==='l'&&m.hgtOn){const t=!(y>0&&m.cells[y-1][x]==='l'),b=!(y<m.h-1&&m.cells[y+1][x]==='l');ctx.drawImage(hLedgeColCanvas(sty,t?1:0,b?1:0,hGrassy(m,x,Math.max(0,y-1))?1:0),sx,sy,TS,TS);return}
+  if(H_NOFACE.includes(c))return;
+  if(f){const drop=f>>3,d=f&7;const same=(i)=>i>=0&&i<m.w&&hOf(m,i,y)===h&&hFace(m,i,y);
+    const L=x>0&&!same(x-1)&&hOf(m,x-1,y)<h,R=x<m.w-1&&!same(x+1)&&hOf(m,x+1,y)<h;
+    ctx.drawImage(hFaceCanvas(sty,d===drop?1:0,d===1?1:0,L?1:0,R?1:0,hsh(x,y)%4,hGrassy(m,x,Math.max(0,y-(drop-d)-1))?1:0),sx,sy,TS,TS);
+    if(c==='5'&&typeof caveMouth==='function')caveMouth(m,x,y,sx,sy)}
+  else{let mk=0;if(y>0&&hOf(m,x,y-1)<h)mk|=1;if(x<m.w-1&&hOf(m,x+1,y)<h)mk|=2;if(y<m.h-1&&hOf(m,x,y+1)===h&&hFace(m,x,y+1))mk|=4;if(x>0&&hOf(m,x-1,y)<h)mk|=8;
+    if(!(mk&9)&&x>0&&y>0&&hOf(m,x-1,y-1)<h)mk|=128;if(!(mk&3)&&x<m.w-1&&y>0&&hOf(m,x+1,y-1)<h)mk|=16;
+    if(mk)ctx.drawImage(hRimCanvas(sty,mk,hGrassy(m,x,y)?1:0),sx,sy,TS,TS);
+    let sh=0;if(y>0&&(hOf(m,x,y-1)>h))sh|=1;if(x>0&&hOf(m,x-1,y)>h&&!hFace(m,x-1,y))sh|=8;if(x<m.w-1&&hOf(m,x+1,y)>h&&!hFace(m,x+1,y))sh|=2;
+    if(sh)ctx.drawImage(hShadeCanvas(sty,sh),sx,sy,TS,TS)}
+  if(!H_SPECIAL.includes(c))return;
+  if(c===H_STAIR){const ax=hStairAxis(m,x,y);const st=(i,j)=>m.in(i,j)&&m.cells[j][i]===H_STAIR;const up=ax==='v'?!st(x,y-1):0,dn=ax==='v'?!st(x,y+1):0;
+    const eA=ax==='v'?!st(x-1,y):!st(x,y-1),eB=ax==='v'?!st(x+1,y):!st(x,y+1);ctx.drawImage(hStairCanvas(sty,ax,up?1:0,dn?1:0,f?1:0,eA?1:0,eB?1:0),sx,sy,TS,TS)}
+  else if(c===H_LADDER)ctx.drawImage(hLadderCanvas(),sx,sy,TS,TS);
+  else if(c===H_BRIDGE){const b=hBridge(m,x,y);const s0=b.axis==='h'?!(x>0&&m.cells[y][x-1]===H_BRIDGE):!(y>0&&m.cells[y-1][x]===H_BRIDGE);const s1=b.axis==='h'?!(x<m.w-1&&m.cells[y][x+1]===H_BRIDGE):!(y<m.h-1&&m.cells[y+1][x]===H_BRIDGE);
+    const br=(i,j)=>m.in(i,j)&&m.cells[j][i]===H_BRIDGE;const eA=b.axis==='h'?!br(x,y-1):!br(x-1,y),eB=b.axis==='h'?!br(x,y+1):!br(x+1,y);
+    ctx.drawImage(hBridgeCanvas(b.axis,s0?1:0,s1?1:0,eA?1:0,eB?1:0),sx,sy,TS,TS)}
+  else if(H_LEDGE[c])ctx.drawImage(hLedgeCanvas(sty,H_LEDGE[c],hGrassy(m,x,y)?1:0),sx,sy,TS,TS)}
+// Spielfigur unter einer Hochbrücke: Planken danach noch einmal darüber zeichnen
+function hBridgeOver(m,cx,cy){if(!m.hgt||world.hidePlayer)return;const px0=world.px/TS,py0=world.py/TS;let under=false;
+  for(const [a,b] of [[Math.floor(px0),Math.floor(py0)],[Math.ceil(px0),Math.ceil(py0)]]){if(m.in(a,b)&&m.cells[b][a]===H_BRIDGE&&G.hz!==hBridge(m,a,b).deck)under=true}
+  if(!under)return;for(let y=Math.floor(py0)-2;y<=Math.ceil(py0)+1;y++)for(let x=Math.floor(px0)-1;x<=Math.ceil(px0)+1;x++){if(!m.in(x,y)||m.cells[y][x]!==H_BRIDGE)continue;
+    const b=hBridge(m,x,y);if(G.hz===b.deck)continue;const s0=b.axis==='h'?!(x>0&&m.cells[y][x-1]===H_BRIDGE):!(y>0&&m.cells[y-1][x]===H_BRIDGE);const s1=b.axis==='h'?!(x<m.w-1&&m.cells[y][x+1]===H_BRIDGE):!(y<m.h-1&&m.cells[y+1][x]===H_BRIDGE);
+    const br=(i,j)=>m.in(i,j)&&m.cells[j][i]===H_BRIDGE;const eA=b.axis==='h'?!br(x,y-1):!br(x-1,y),eB=b.axis==='h'?!br(x,y+1):!br(x+1,y);
+    ctx.drawImage(hBridgeCanvas(b.axis,s0?1:0,s1?1:0,eA?1:0,eB?1:0),x*TS-cx,y*TS-cy,TS,TS)}}
+// Höhlenwände (Ɵ) in der Felsart der Karte einfärben
+let H_CAVESTY='';
+const CPALS={
+  eis:{top:'#2b4a66',top2:'#33587a',top3:'#223c55',rimHi:'#cfeaff',rimMid:'#7fb3d6',face:'#7fa9cc',face2:'#6a96bd',face3:'#93bddc',faceD:'#4a7398',faceHi:'#c4e4fa',
+       pl:'#9cc4e0',pl2:'#aed2ea',pl3:'#8ab6d6',lip:'#e6f6ff',lip2:'#b7d8ee',lip3:'#ffffff',wat:'#1d4a72',wat2:'#2a6696',wat3:'#6fb0dc'},
+  erde:{top:'#3a2a1e',top2:'#463324',top3:'#2e2117',rimHi:'#a07a52',rimMid:'#6e5136',face:'#8b6b4c',face2:'#7a5d40',face3:'#9d7d5a',faceD:'#5b4331',faceHi:'#bb976d',
+       pl:'#7c6a52',pl2:'#8a7860',pl3:'#6e5d47',lip:'#c4a37c',lip2:'#a38360',wat:'#1d4a72',wat2:'#2a6696',wat3:'#6fb0dc'},
+  sand:{top:'#5e4022',top2:'#6b4a28',top3:'#523619',rimHi:'#efcb8f',rimMid:'#b5884f',face:'#c79a5e',face2:'#b5884f',face3:'#d8ad70',faceD:'#8d6436',faceHi:'#efcb8f',
+       pl:'#d6b07a',pl2:'#e0bd88',pl3:'#c9a26c',lip:'#fbe2a8',lip2:'#e3c07f',wat:'#1d4a72',wat2:'#2a6696',wat3:'#6fb0dc'}};
 // =============== Zaun-Autotile (waagerecht + senkrecht) ===============
 function fenceCanvas(n){return ptile('fence_'+n,(g)=>{const O='#1d3b3a',W='#91603a',Hc='#d9a46a',M='#b57b47';const N=n&1,E=n&2,S=n&4,Wt=n&8;
   const rail=(x0,x1,y)=>{px(g,x0,y,O,x1-x0,1);px(g,x0,y+1,Hc,x1-x0,1);px(g,x0,y+2,M,x1-x0,1);px(g,x0,y+3,O,x1-x0,1)};
