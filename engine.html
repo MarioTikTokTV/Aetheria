@@ -1605,7 +1605,7 @@ function groundTile(m,x,y,c){const t=TIDX;
     case '=':return t['path'+(GSUF[m.ground]||'')+autoMask(m,x,y,'=')];
     case '#':return t['cobble'+(GSUF[m.ground]||'')+autoMask(m,x,y,'#')];
     case '~':case '4':return t[(m.sea?'sea':m.bog?'bogw':'water')+(Math.floor(world.anim/22)%3)+'_'+(m.indoor?15:autoMask(m,x,y,'~4BȐ'+(m.toggle==='tide'&&!tgOn(m)?'2':'')))];
-    case '^':return t['lava'+(Math.floor(world.anim/26)%3)+'_'+autoMask(m,x,y,'^B'+(m.toggle==='lava'?'12':''))];
+    case '^':return t['lava'+(Math.floor(world.anim/26)%3)+'_'+autoMask(m,x,y,'^BȐ'+(m.toggle==='lava'?'12':''))];
     case '"':return t[({ash:'tallA',sand:'tallS',snow:'tallW',bog:'tallB'}[m.tall]||'tall')+(Math.floor(world.anim/40+x*.3)%2)];
     case ';':return t['ash'+(hsh(x,y)%7===0?2:hsh(x,y)%2)];
     case ':':return t['sand'+(hsh(x,y)%3)];
@@ -5195,7 +5195,7 @@ function zmapBuild(o,opt={}){
     enc:(o.enc&&(o.enc.list||[]).length)?{rate:o.enc.rate,list:o.enc.list.filter(e=>SP[e[0]]).map(e=>[e[0],e[1],e[2],e[3]]),floor:o.enc.floor||undefined,floorRate:o.enc.floor?o.enc.rate:undefined}:null});
   o.rows.forEach((r,y)=>[...r].forEach((c,x)=>m.cells[y][x]=c));
   if(o.base){m.base=o.base.map(r=>[...r]);}
-  m.hgt=Array.from({length:o.h},(_,y)=>Array.from({length:o.w},(_,x)=>{const r=o.height&&o.height[y];const v=r?parseInt(r[x],10):0;return v>0?Math.min(9,v):0}));m.hgtOn=m.hgt.some(r=>r.some(v=>v>0));if(o.cliff)m.cliff=o.cliff;
+  m.hgt=Array.from({length:o.h},(_,y)=>Array.from({length:o.w},(_,x)=>{const r=o.height&&o.height[y];const v=r?parseInt(r[x],10):0;return v>0?Math.min(9,v):0}));m.hgtOn=m.hgt.some(r=>r.some(v=>v>0));if(o.cliff)m.cliff=o.cliff;{const _f=o.flags||{};['under','heat','jungle','dripping'].forEach(k=>{if(_f[k])m[k]=1});if(o.tall)m.tall=o.tall}
   if(o.region&&o.region<4)m.region=o.region;const f=o.flags||{};['dark','fog','rain','night'].forEach(k=>{if(f[k])m[k]=1});if(f.bike||o.kind==='bike')m.bike=1;if(f.cave||o.kind==='cave')m.cave=1;
   for(const b of o.blds||[]){m.bld(b.name,b.x,b.y,b.to&&b.to.map?[b.to.map,b.to.x,b.to.y]:null)}
   for(const ob of o.objs||[])m.objs.push({s:ob.s,x:ob.x,y:ob.y});
@@ -5451,10 +5451,23 @@ const HSTY={
         step:'#d9eefb',stepD:'#8fbbd9',stepE:'#4b7ea8'},
   sand:{face:'#c79a5e',face2:'#b5884f',face3:'#d8ad70',faceD:'#8d6436',faceHi:'#efcb8f',crack:'#7a5530',out:'#5e4022',
         lip:'#e3c07f',lipD:'#b99257',lipHi:'#fbe2a8',rim:'#8d6436',rimHi:'#fbe2a8',shadow:'rgba(60,35,10,.28)',
-        step:'#f0d39b',stepD:'#b5884f',stepE:'#8d6436'}};
+        step:'#f0d39b',stepD:'#b5884f',stepE:'#8d6436'},
+  lava:{face:'#3b2a2e',face2:'#2e2124',face3:'#4a3438',faceD:'#1f1517',faceHi:'#6b4a44',crack:'#ff7a2a',out:'#140c0d',
+        lip:'#5a4a4c',lipD:'#3a2c2e',lipHi:'#8a6e66',rim:'#1f1517',rimHi:'#c0704a',shadow:'rgba(10,0,0,.42)',
+        step:'#6b5a58',stepD:'#3b2a2e',stepE:'#1f1517'},
+  meer:{face:'#5f8f8a',face2:'#4f7b78',face3:'#74a39b',faceD:'#365a5c',faceHi:'#a5d4c4',crack:'#2c4a50',out:'#1d3438',
+        lip:'#e6cf8f',lipD:'#b99e62',lipHi:'#fff0bc',rim:'#2c4a50',rimHi:'#d8f4e8',shadow:'rgba(0,30,50,.34)',
+        step:'#d9c58f',stepD:'#9c8a5a',stepE:'#5e5236'},
+  kristall:{face:'#5a4c86',face2:'#4b3f73',face3:'#6c5ea0',faceD:'#33295a',faceHi:'#9fe8f0',crack:'#7af2e6',out:'#211a3c',
+        lip:'#8a7cc4',lipD:'#5a4c86',lipHi:'#c9f6ff',rim:'#2a2148',rimHi:'#9fe8f0',shadow:'rgba(20,10,40,.38)',
+        step:'#9d90d0',stepD:'#5a4c86',stepE:'#33295a'},
+  moos:{face:'#5c6a4a',face2:'#4c5a3d',face3:'#6e7d58',faceD:'#363f2b',faceHi:'#93a873',crack:'#2a3320',out:'#1e2517',
+        lip:'#4f9a46',lipD:'#336f33',lipHi:'#8fd06a',rim:'#25471f',rimHi:'#8fd06a',shadow:'rgba(10,25,10,.36)',
+        step:'#8c9a72',stepD:'#5c6a4a',stepE:'#363f2b'}};
 const H_WOOD={wood:'#a8743e',woodD:'#6e4a26',woodHi:'#d7a161',gap:'#3c2814',rope:'#ead7a0',ropeD:'#a88c55',post:'#5a3a1c'};
 function hStyle(m){if(m.cliff&&HSTY[m.cliff])return m.cliff;const g=m.ground;
-  if('si'.includes(g)||g==='ŵ')return 'eis';if(':ŗöä'.includes(g))return 'sand';if(m.cave||m.bg==='cave'||';kz'.includes(g))return 'fels';return 'erde'}
+  if(m.under)return 'meer';if('si'.includes(g)||g==='ŵ')return 'eis';if(';é^'.includes(g)||m.heat&&m.cave)return 'lava';if(g==='z')return 'kristall';if('yǰ'.includes(g))return 'moos';
+  if(':ŗöäüd'.includes(g))return 'sand';if(m.cave||m.bg==='cave'||'kh'.includes(g))return 'fels';return 'erde'}
 function hOf(m,x,y){const H=m.hgt;if(!H)return 0;x=x<0?0:x>=m.w?m.w-1:x;y=y<0?0:y>=m.h?m.h-1:y;return H[y][x]}
 // Klippenwand: die untersten (Höhenunterschied) Reihen einer höheren Fläche. Wert = Abfall*8 + Abstand zur Kante (1 = unterste Reihe)
 function hPrep(m){if(m._hp&&m._hp.H===m.hgt)return m._hp;const F=[];
@@ -5594,7 +5607,15 @@ const CPALS={
   erde:{top:'#3a2a1e',top2:'#463324',top3:'#2e2117',rimHi:'#a07a52',rimMid:'#6e5136',face:'#8b6b4c',face2:'#7a5d40',face3:'#9d7d5a',faceD:'#5b4331',faceHi:'#bb976d',
        pl:'#7c6a52',pl2:'#8a7860',pl3:'#6e5d47',lip:'#c4a37c',lip2:'#a38360',wat:'#1d4a72',wat2:'#2a6696',wat3:'#6fb0dc'},
   sand:{top:'#5e4022',top2:'#6b4a28',top3:'#523619',rimHi:'#efcb8f',rimMid:'#b5884f',face:'#c79a5e',face2:'#b5884f',face3:'#d8ad70',faceD:'#8d6436',faceHi:'#efcb8f',
-       pl:'#d6b07a',pl2:'#e0bd88',pl3:'#c9a26c',lip:'#fbe2a8',lip2:'#e3c07f',wat:'#1d4a72',wat2:'#2a6696',wat3:'#6fb0dc'}};
+       pl:'#d6b07a',pl2:'#e0bd88',pl3:'#c9a26c',lip:'#fbe2a8',lip2:'#e3c07f',wat:'#1d4a72',wat2:'#2a6696',wat3:'#6fb0dc'},
+  lava:{top:'#140c0d',top2:'#1f1517',top3:'#2a1a1a',rimHi:'#c0704a',rimMid:'#6b3a2a',face:'#3b2a2e',face2:'#2e2124',face3:'#4a3438',faceD:'#1f1517',faceHi:'#7a4a3a',
+       pl:'#4a3a3a',pl2:'#5a4646',pl3:'#3a2c2c',lip:'#ff9a4a',lip2:'#c0603a',wat:'#c0401a',wat2:'#ff7a2a',wat3:'#ffd26a'},
+  meer:{top:'#14343a',top2:'#1a4048',top3:'#102a2f',rimHi:'#a5d4c4',rimMid:'#4f7b78',face:'#5f8f8a',face2:'#4f7b78',face3:'#74a39b',faceD:'#365a5c',faceHi:'#a5d4c4',
+       pl:'#d9c58f',pl2:'#e6d4a0',pl3:'#c8b37c',lip:'#fff0bc',lip2:'#e6cf8f',wat:'#1d5a72',wat2:'#2a7696',wat3:'#7fd0ec'},
+  kristall:{top:'#1a1430',top2:'#221a3e',top3:'#140f26',rimHi:'#9fe8f0',rimMid:'#5a4c86',face:'#5a4c86',face2:'#4b3f73',face3:'#6c5ea0',faceD:'#33295a',faceHi:'#9fe8f0',
+       pl:'#6c5ea0',pl2:'#7c6eb0',pl3:'#5a4c86',lip:'#c9f6ff',lip2:'#8a7cc4',wat:'#1d4a72',wat2:'#2a6696',wat3:'#9fe8f0'},
+  moos:{top:'#1a2214',top2:'#222c1a',top3:'#141a10',rimHi:'#8fd06a',rimMid:'#4c5a3d',face:'#5c6a4a',face2:'#4c5a3d',face3:'#6e7d58',faceD:'#363f2b',faceHi:'#93a873',
+       pl:'#5c6a4a',pl2:'#6e7d58',pl3:'#4c5a3d',lip:'#8fd06a',lip2:'#4f9a46',wat:'#1d4a52',wat2:'#2a6656',wat3:'#6fb0a0'}};
 // =============== Zaun-Autotile (waagerecht + senkrecht) ===============
 function fenceCanvas(n){return ptile('fence_'+n,(g)=>{const O='#1d3b3a',W='#91603a',Hc='#d9a46a',M='#b57b47';const N=n&1,E=n&2,S=n&4,Wt=n&8;
   const rail=(x0,x1,y)=>{px(g,x0,y,O,x1-x0,1);px(g,x0,y+1,Hc,x1-x0,1);px(g,x0,y+2,M,x1-x0,1);px(g,x0,y+3,O,x1-x0,1)};

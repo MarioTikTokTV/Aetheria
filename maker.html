@@ -245,13 +245,38 @@ function genCave(o){
   if(side==='top')warps.push({x:gx-1,y:0,w:3,h:1,to:'',tx:0,ty:0,dir:'up'});else warps.push({x:gx,y:gy-1,w:1,h:3,to:'',tx:0,ty:0,dir:side});
   return {rows,deco,items,warps,start:[ex,H-2],path,bounds}}
 
+// ---------- Biome für den Auto-Gen ----------
+// floor = Boden, alt = Flecken/zweiter Boden, lake = Seen (Höhle) bzw. Bach/Teich (Route), dec = Deko, border = Randbewuchs der Route
+// (Wald-Autotile oder Ɵ = Felsmassiv), tree = Einzelbaum, cliff = Felsart der Klippen, tall = Art des hohen Grases, flags = Atmosphäre
+const BIOMES={
+  stein:   {t:'cave', n:'Steinhöhle',            floor:'k',alt:'h',lake:'ǝ',dec:['r','r','?','r','c'],cliff:'fels',bg:'cave',enc:'k'},
+  tropf:   {t:'cave', n:'Tropfsteinhöhle',       floor:'k',alt:null,lake:'ǝ',dec:['?','?','?','?','c','r'],cliff:'fels',bg:'cave',enc:'k',flags:{dripping:1}},
+  kristall:{t:'cave', n:'Kristallhöhle',         floor:'z',alt:'k',lake:'ǝ',dec:['c','c','C','c','?'],cliff:'kristall',bg:'cave',enc:'z'},
+  pilz:    {t:'cave', n:'Pilzgrotte',            floor:'k',alt:'y',lake:'ǝ',dec:['µ','µ','µ','r','?'],cliff:'moos',bg:'cave',enc:'k',flags:{dark:1}},
+  eis:     {t:'cave', n:'Schnee- & Eishöhle',    floor:'s',alt:'i',lake:'ǝ',dec:['J','c','c','?'],cliff:'eis',bg:'snow',enc:'s',tall:'snow'},
+  lava:    {t:'cave', n:'Lavahöhle / Vulkan',    floor:';',alt:'é',lake:'ǝ',dec:['G','r','r','?'],cliff:'lava',bg:'volcano',enc:';',tall:'ash',flags:{heat:1}},
+  meer:    {t:'cave', n:'Unter Wasser',          floor:':',alt:'"',lake:null,dec:['c','c','r','r','C'],cliff:'meer',bg:'beach',enc:'"',flags:{under:1}},
+  tempel:  {t:'cave', n:'Wüstenhöhle / Tempel',  floor:':',alt:'ü',lake:null,dec:['§','r','V','§'],cliff:'sand',bg:'gymsand',enc:':',tall:'sand',flags:{heat:1}},
+  wurzel:  {t:'cave', n:'Wurzelhöhle',           floor:'ǰ',alt:'k',lake:'ǝ',dec:['ƥ','µ','ƥ','r'],cliff:'moos',bg:'forest',enc:'ǰ'},
+  gras:    {t:'route',n:'Wiese & Gras',          floor:'.',alt:null,lake:'~',border:'ƒ',tree:'T',dec:['b','b','r','u','x'],flowers:1,cliff:'erde',bg:'meadow'},
+  wald:    {t:'route',n:'Dichter Wald',          floor:'.',alt:null,lake:'~',border:'ƒ',tree:'T',dec:['b','u','x','b'],groves:3,cliff:'moos',bg:'forest'},
+  berg:    {t:'route',n:'Berg & Tannen',         floor:'.',alt:'h',lake:'~',border:'ƭ',tree:'t',dec:['r','r','b','r'],cliff:'fels',bg:'mountain'},
+  kirsch:  {t:'route',n:'Kirschhain',            floor:'.',alt:'p',lake:'~',border:'ƙ',tree:'K',dec:['b','x','u'],flowers:1,cliff:'erde',bg:'meadow'},
+  dschungel:{t:'route',n:'Dschungel',            floor:'ǰ',alt:'.',lake:'~',border:'ɱ',tree:')',dec:['ǒ','ǫ','b','ǒ'],cliff:'moos',bg:'forest',flags:{jungle:1}},
+  moor:    {t:'route',n:'Moor & Sumpf',          floor:'y',alt:'&',lake:'~',border:'ƭ',tree:'E',dec:['a','a','E','u'],cliff:'moos',bg:'moor',tall:'bog',flags:{fog:1}},
+  wueste:  {t:'route',n:'Wüste',                 floor:':',alt:'ä',lake:null,border:'Ɵ',tree:'A',dec:['/','/','r','E'],cliff:'sand',bg:'gymsand',tall:'sand',flags:{heat:1}},
+  kueste:  {t:'route',n:'Küste & Strand',        floor:':',alt:'.',lake:'~',border:'Ɵ',tree:'A',dec:['r','a','r'],cliff:'sand',bg:'beach',tall:'sand'},
+  schnee:  {t:'route',n:'Schnee & Eis',          floor:'s',alt:'i',lake:null,border:'ǩ',tree:'t',dec:['J','r','J'],cliff:'eis',bg:'snow',tall:'snow'},
+  vulkan:  {t:'route',n:'Vulkan',                floor:'é',alt:';',lake:'^',border:'Ɵ',tree:'E',dec:['G','r','r','E'],cliff:'lava',bg:'volcano',tall:'ash',flags:{heat:1}}};
+function biomeOpts(type){return Object.entries(BIOMES).filter(([k,b])=>b.t===type).map(([k,b])=>[k,b.n])}
+
 // ---------- Höhen-Generator: Höhle ----------
 // Baut auf dem Höhlen-Grundriss auf, setzt aber echte Höhen statt der alten Plateau-Tiles:
 // jede Ebene liegt 1 oder 2 Stufen höher, Übergänge sind Klippenwände mit Treppen (Hauptweg) und Sprungkanten (Abkürzungen).
 function genCaveH(o){const g=genCave(o);const W=o.w,H=o.h;const step=Math.max(1,Math.min(2,o.step|0||1));
   let seed=((o.seed>>>0)||1)^0x5bd1e995;const R=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
   const bounds=g.bounds||[];const bandOf=y=>{let b=0;for(const yb of bounds)if(y<yb)b++;return b};
-  const th=o.theme==='eis'?{floor:'s',alt:'i',cliff:'eis',dec:['J','c','c','?']}:{floor:'k',alt:null,cliff:o.theme==='kristall'?'fels':'fels',dec:null};
+  const B=BIOMES[o.biome]||BIOMES.stein;const th={floor:B.floor,alt:B.alt,cliff:B.cliff,dec:B.dec,lake:B.lake};
   const A=Array.from({length:H},()=>Array(W).fill(0));const rows=g.rows,deco=g.deco;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)A[y][x]=bandOf(y)*step;
   // Klippenreihen: obere Ebene reicht bis in die alten Klippenzeilen hinein (Stufenhöhe = Anzahl Wandreihen)
@@ -266,11 +291,18 @@ function genCaveH(o){const g=genCave(o);const W=o.w,H=o.h;const step=Math.max(1,
   // Sprungkanten als Abkürzung nach unten (nur bei Stufenhöhe 1)
   if(step===1)for(const yb of bounds){let run=0;for(let x=2;x<W-2;x++){const ok=A[yb][x]>A[yb+1][x]&&rows[yb-1][x]===th.floor&&rows[yb][x]===th.floor&&rows[yb+1]&&rows[yb+1][x]===th.floor&&!deco[yb][x]&&!deco[yb-1][x]&&!deco[yb+1][x];
       let nearSt=false;for(let d=-3;d<=3;d++)if(deco[yb][x+d]==='Ȟ')nearSt=true;if(ok&&!nearSt&&(run>0||R()<.18)&&run<4){deco[yb][x]='l';run++}else run=0}}
-  // Eis-Thema: Eisflächen und Eisblöcke
+  // Seen im Stil des Bioms (oder trockenlegen)
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(rows[y][x]==='ǝ')rows[y][x]=th.lake||th.floor;
+  // Biom: Flecken mit zweitem Boden, Deko im Biom-Stil
+  {for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const d=deco[y][x];if(d==='?'||d==='r'||d==='µ'||d==='c'||d==='C')deco[y][x]=th.dec[Math.floor(R()*th.dec.length)]}}
   if(th.alt){for(let n=0;n<Math.round(W*H/260);n++){const cx=1+Math.floor(R()*(W-2)),cy=1+Math.floor(R()*(H-2)),rx=2+Math.floor(R()*4),ry=1+Math.floor(R()*3);
       for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++){if(x<1||y<1||x>=W-1||y>=H-1)continue;if(((x-cx)/rx)**2+((y-cy)/ry)**2>1)continue;
         if(rows[y][x]===th.floor&&!deco[y][x]&&!hFaceM(x,y,A,H,(i,j)=>deco[j][i]||rows[j][i]))rows[y][x]=th.alt}}
-    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const d=deco[y][x];if(d==='?'||d==='r'||d==='µ')deco[y][x]=th.dec[Math.floor(R()*th.dec.length)];if(d==='ķ')deco[y][x]=''}}
+    }
+  // zusätzliche Biom-Deko an den Wänden (nicht am Hauptweg)
+  {const ps=new Set((g.path||[]).map(([x,y])=>x+','+y));const near=(x,y)=>{for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(ps.has((x+dx)+','+(y+dy)))return true;return false};
+   const dens=o.deco==null?1:o.deco;for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){if(rows[y][x]===('Ɵ')||deco[y][x]||near(x,y)||rows[y][x]==='ǝ'||rows[y][x]===th.lake)continue;
+     const wall=rows[y-1][x]==='Ɵ'||rows[y][x-1]==='Ɵ'||rows[y][x+1]==='Ɵ';if(wall&&R()<.09*dens)deco[y][x]=th.dec[Math.floor(R()*th.dec.length)]}}
   // Deko nie auf Klippenwänden
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=deco[y][x];if(d&&!H_SP.includes(d)&&d!=='l'&&hFaceM(x,y,A,H,(i,j)=>deco[j][i]||rows[j][i]))deco[y][x]=''}
   return Object.assign(g,{rows,deco,height:A,cliff:th.cliff,floor:th.floor})}
@@ -281,7 +313,8 @@ function genCaveH(o){const g=genCave(o);const W=o.w,H=o.h;const step=Math.max(1,
 function genRouteH(o){const W=o.w,H=o.h;let seed=(o.seed>>>0)||1;const R=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
   const ri=(a,b)=>a+Math.floor(R()*(b-a+1));const K=(x,y)=>x+','+y;const inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
   const G=Array.from({length:H},()=>Array(W).fill('.')),D=Array.from({length:H},()=>Array(W).fill('')),A=Array.from({length:H},()=>Array(W).fill(0));
-  const get=(x,y)=>D[y][x]||G[y][x];const FOR=o.forest||'ƒ';const side=o.exit||'top';
+  const B=BIOMES[o.biome]||BIOMES.gras;for(const r of G)r.fill(B.floor);
+  const get=(x,y)=>D[y][x]||G[y][x];const FOR=B.border||'ƒ';const side=o.exit||'top';const TR=B.tree;
   // Grenzen (Klippenlinien / Schlucht) von unten nach oben
   const L=Math.max(0,Math.min(3,o.levels|0));const gorge=!!o.bridge;const step=Math.max(1,Math.min(2,o.step==null?2:o.step|0));const nB=L+(gorge?1:0);const gH=gorge?ri(3,4):0;
   const top=Math.round(H*.16),bot=Math.round(H*.86);const lines=[];for(let i=0;i<nB;i++)lines.push(Math.round(bot-(bot-top)*(i+1)/(nB+1)));
@@ -300,7 +333,7 @@ function genRouteH(o){const W=o.w,H=o.h;let seed=(o.seed>>>0)||1;const R=()=>{se
   // Kreuzungen: Spalte, an der der senkrechte Abschnitt die Grenze schneidet
   lines.forEach((yb,i)=>{const seg=pts.find((p,k)=>k<pts.length-1&&((p[1]>yb&&pts[k+1][1]<=yb)));cross[i]=seg?seg[0]:ex});
   // Grenzverlauf: leicht gewellt, an der Kreuzung gerade
-  const off=lines.map((yb,i)=>{const o2=[];let v=0;for(let x=0;x<W;x++){if(R()<.3)v+=R()<.5?-1:1;v=Math.max(-2,Math.min(2,v));o2.push(v)}const c=cross[i];for(let x=c-3;x<=c+4;x++)if(x>=0&&x<W)o2[x]=o2[Math.max(0,c-4)]||0;return o2});
+  const off=lines.map((yb,i)=>{const o2=[];let v=0;for(let x=0;x<W;x++){if(R()<.3)v+=R()<.5?-1:1;v=Math.max(-2,Math.min(2,v));o2.push(v)}const c=cross[i];for(let x=c-3;x<=c+4;x++)if(x>=0&&x<W)o2[x]=o2[Math.max(0,c-4)]||0;if(i===gIdx)o2.fill(0);return o2});
   const yAt=(i,x)=>lines[i]+off[i][x];
   // Höhen: oberhalb jeder Klippenlinie eine Stufe höher; die Schlucht ist ein abgesenkter Streifen
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){let h=0;lines.forEach((yb,i)=>{if(i===gIdx)return;if(y<yAt(i,x))h++});if(gorge)h++;
@@ -312,13 +345,13 @@ function genRouteH(o){const W=o.w,H=o.h;let seed=(o.seed>>>0)||1;const R=()=>{se
   const nearPath=(x,y,r)=>{for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(pset.has(K(x+dx,y+dy)))return true;return false};
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(y<tT[x]||y>=H-tB[x]||x<tL[y]||x>=W-tR[y]){if(!nearPath(x,y,1))D[y][x]=FOR}}
   // kleine Baumgruppen im Inneren
-  for(let n=0;n<Math.round(W*H/500);n++){const cx=ri(5,W-6),cy=ri(5,H-6),rx=ri(1,3),ry=ri(1,2);for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++)if(inb(x,y)&&((x-cx)/(rx+.5))**2+((y-cy)/(ry+.5))**2<1&&!nearPath(x,y,2))D[y][x]=FOR}
+  for(let n=0;n<Math.round(W*H/500*(B.groves||1));n++){const cx=ri(5,W-6),cy=ri(5,H-6),rx=ri(1,3),ry=ri(1,2);for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++)if(inb(x,y)&&((x-cx)/(rx+.5))**2+((y-cy)/(ry+.5))**2<1&&!nearPath(x,y,2))D[y][x]=FOR}
   const face=(x,y)=>hFaceM(x,y,A,H,get);
   // Schlucht: Bodenstreifen, Bach in der Mitte, Hochbrücke am Weg, Zugang über Treppe am Rand
   const items=[];const ITEMS=o.items&&o.items.length?o.items:['Trank'];const itemAt=(x,y)=>{if(!items.some(i=>i.x===x&&i.y===y)){items.push({x,y,it:ITEMS[ri(0,ITEMS.length-1)],n:1});D[y][x]=''}};
   if(gorge){const c=cross[gIdx];
     // Bach in der Schluchtmitte (läuft unter der Brücke durch)
-    for(let x=0;x<W;x++){const yb=yAt(gIdx,x);for(let y=yb-gH-step;y<=yb;y++)if(inb(x,y)&&D[y][x]===FOR&&x>=tL[y]&&x<W-tR[y])D[y][x]='';const y=yb-Math.floor((gH-1)/2);if(inb(x,y))G[y][x]='~'}
+    for(let x=0;x<W;x++){const yb=yAt(gIdx,x);for(let y=yb-gH-step;y<=yb;y++)if(inb(x,y)&&D[y][x]===FOR&&x>=tL[y]&&x<W-tR[y])D[y][x]='';const y=yb-Math.floor((gH-1)/2);if(inb(x,y)&&B.lake)G[y][x]=B.lake}
     for(let y=0;y<H;y++)for(const x of [c,c+1]){const f=face(x,y);const top=yAt(gIdx,x)-gH-step+1;const inG=y>yAt(gIdx,x)-gH&&y<=yAt(gIdx,x);if((f&&y>=top&&y<=yAt(gIdx,x)-gH)||inG)D[y][x]='Ȑ'}
     // Zugang in die Schlucht: Treppe in der Nordwand, ein paar Felder neben der Brücke
     const sx=c+(c>W/2?-6:6);let sy=yAt(gIdx,sx)-gH-step+1;if(inb(sx,sy)){for(let y=sy;y<=yAt(gIdx,sx)-gH;y++)if(face(sx,y))D[y][sx]='Ȟ';for(let y=sy-2;y<sy;y++)if(inb(sx,y)&&D[y][sx]===FOR)D[y][sx]=''}
@@ -340,16 +373,25 @@ function genRouteH(o){const W=o.w,H=o.h;let seed=(o.seed>>>0)||1;const R=()=>{se
       itemAt(cx,cy-1);break}}
   // hohes Gras
   const tg=o.grass==null?1:o.grass;for(let n=0;n<Math.round(W*H/180*tg);n++){const cx=ri(3,W-4),cy=ri(3,H-4),rx=ri(2,5),ry=ri(1,3);
-    for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++){if(!inb(x,y)||((x-cx)/rx)**2+((y-cy)/ry)**2>1+R()*.3)continue;if(D[y][x]||face(x,y)||G[y][x]==='~')continue;G[y][x]='"'}}
+    for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++){if(!inb(x,y)||((x-cx)/rx)**2+((y-cy)/ry)**2>1+R()*.3)continue;if(D[y][x]||face(x,y)||G[y][x]!==B.floor)continue;G[y][x]='"'}}
   // Weg sichtbar
   if(o.showPath)for(const [x,y] of path)if(!D[y][x]&&!face(x,y)&&G[y][x]==='.')D[y][x]='=';
   // Deko: Bäume (2 Felder), Büsche, Felsen, Blumen – nie am Weg, auf Wänden, Treppen oder Brücken
   const dens=o.deco==null?1:o.deco;const free=(x,y)=>inb(x,y)&&!D[y][x]&&!face(x,y)&&!nearPath(x,y,1)&&G[y][x]!=='~'&&!items.some(i=>i.x===x&&i.y===y);
   const nearSp=(x,y)=>{for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const c=inb(x+dx,y+dy)?D[y+dy][x+dx]:'';if(H_SP.includes(c)&&c||c==='l')return true}return false};
   for(let y=2;y<H-2;y++)for(let x=2;x<W-3;x++){if(!free(x,y)||nearSp(x,y))continue;const nf=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>D[y+dy][x+dx]===FOR);const r=R();
-    if(nf&&r<.10*dens&&free(x+1,y)&&!nearSp(x+1,y)&&A[y][x+1]===A[y][x]){D[y][x]=FOR==='ƭ'?'t':'T';D[y][x+1]='Y'}
-    else if(r<.035*dens)D[y][x]=['b','b','r','u','x'][ri(0,4)];
-    else if(G[y][x]==='.'&&r<.09*dens)G[y][x]=['*','+','%','p'][ri(0,3)]}
+    const big=TR&&TREE.has(TR);
+    if(TR&&nf&&r<.10*dens*(B.groves?1.6:1)&&(!big||(free(x+1,y)&&!nearSp(x+1,y)&&A[y][x+1]===A[y][x]))){D[y][x]=TR;if(big)D[y][x+1]='Y'}
+    else if(r<.035*dens)D[y][x]=B.dec[ri(0,B.dec.length-1)];
+    else if(B.flowers&&G[y][x]==='.'&&r<.09*dens)G[y][x]=['*','+','%','p'][ri(0,3)]}
+  // zweiter Boden in Flecken (nie auf dem Weg)
+  if(B.alt){for(let n=0;n<Math.round(W*H/300);n++){const cx=ri(3,W-4),cy=ri(3,H-4),rx=ri(2,4),ry=ri(1,3);
+    for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++){if(!inb(x,y)||((x-cx)/rx)**2+((y-cy)/ry)**2>1+R()*.3)continue;if(D[y][x]||face(x,y)||G[y][x]!==B.floor||(B.alt==='i'&&nearPath(x,y,1)))continue;G[y][x]=B.alt}}}
+  // Teiche (Oase, Moorweiher, Lavabecken)
+  if(B.lake||o.biome==='wueste'){const L2=B.lake||'~';for(let n=0;n<ri(1,2);n++){for(let t=0;t<40;t++){const cx=ri(5,W-6),cy=ri(5,H-6),rx=ri(2,3),ry=ri(1,2);let ok=true;
+      for(let y=cy-ry-1;y<=cy+ry+1&&ok;y++)for(let x=cx-rx-1;x<=cx+rx+1;x++)if(!inb(x,y)||D[y][x]||face(x,y)||nearPath(x,y,2)||A[y][x]!==A[cy][cx])ok=false;
+      if(!ok)continue;for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++)if(((x-cx)/(rx+.3))**2+((y-cy)/(ry+.3))**2<=1)G[y][x]=L2;
+      if(o.biome==='wueste'&&TR)for(const [x,y] of [[cx-rx-1,cy-ry],[cx+rx,cy+ry]])if(free(x,y)&&free(x+1,y)){D[y][x]=TR;D[y][x+1]='Y'}break}}}
   // Warps & Start
   const warps=[{x:ex,y:H-1,w:2,h:1,to:'',tx:0,ty:0,dir:'down'}];
   if(side==='top')warps.push({x:gx,y:0,w:2,h:1,to:'',tx:0,ty:0,dir:'up'});else warps.push({x:gx+(side==='left'?0:1),y:gy,w:1,h:2,to:'',tx:0,ty:0,dir:side});
@@ -408,6 +450,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const H_SP='ȞȸȐȴȵ',H_NOFACE='ƟOWwvƒƭǩɱƙlX',HMAX=6;
 const HCOL=['rgba(0,0,0,0)','#ffd23a','#ffab3a','#ff7a3a','#e8503a','#d03a9a','#9a3ae8'];
 let showHgt=false;
+const CLIFFS=[['erde','Erde & Gras'],['fels','Fels (grau)'],['eis','Eis & Schnee'],['sand','Sandstein'],['lava','Lava & Basalt'],['meer','Meeresgrund'],['kristall','Kristall'],['moos','Moos & Wurzeln']];
 function hgtGrid(w,h,src){return Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>{const r=src&&src[y];const v=r==null?0:Array.isArray(r)?+r[x]:parseInt(r[x],10);return v>0?Math.min(HMAX,v):0}))}
 function hM(x,y){x=Math.max(0,Math.min(M.w-1,x));y=Math.max(0,Math.min(M.h-1,y));return M.height[y][x]}
 // gleiche Regel wie im Spiel: unterste (Höhenunterschied) Reihen einer höheren Fläche sind Klippenwand
@@ -460,7 +503,7 @@ function hReach(A,get,W,H,sx,sy,solid){const seen=new Set();const q=[[sx,sy,A[sy
 // M.rows = Bodenebene, M.deco = Objektebene ('' = leer)
 function grid(w,h,v){return Array.from({length:h},()=>Array(w).fill(v))}
 function blank(o={}){const w=o.w||40,h=o.h||30,g=o.ground||'.';return {format:'zephira-map',version:2,id:o.id||'neue_karte',name:o.name||'Neue Karte',w,h,region:o.region||4,kind:o.kind||'route',ground:g,
-  music:'',bg:o.kind==='indoor'?'indoor':'meadow',style:o.kind==='indoor'?'home':'',flags:{dark:false,fog:false,rain:false,night:false,bike:false,cave:o.kind==='cave'},
+  music:'',bg:o.kind==='indoor'?'indoor':'meadow',style:o.kind==='indoor'?'home':'',flags:{dark:false,fog:false,rain:false,night:false,bike:false,heat:false,under:false,jungle:false,dripping:false,cave:o.kind==='cave'},
   enc:{rate:0.12,floor:'"',list:[],water:[]},rows:grid(w,h,g),deco:grid(w,h,''),height:grid(w,h,0),cliff:'',blds:[],objs:[],npcs:[],events:[],items:[],signs:[],warps:[],start:null,notes:'',test:{team:[['Zenitfalke',30],['Gezeitenrobbe',30]],badges:true}}}
 let M=blank();
 let sel={tab:'tiles',key:'.'},tool='pen',layer='auto',hideDeco=false,zoom=.5,cam={x:0,y:0},showGrid=true,showCol=false,showMark=true,picked=null,dirty=false;
@@ -517,7 +560,7 @@ FR.addEventListener('load',hookEngine);
 engineState('Spiel wird geladen …',false);
 const IMPORTER="// Import von Karten aus dem Zephira-Editor (*.zmap.json)\nfunction zmapBuild(o,opt={}){\n  const m=newMap(o.id,o.w,o.h,{name:o.name,ground:o.ground,music:o.music||('m_'+o.id),bg:o.bg,indoor:o.kind==='indoor',style:o.style||undefined,\n    enc:(o.enc&&(o.enc.list||[]).length)?{rate:o.enc.rate,list:o.enc.list.filter(e=>SP[e[0]]).map(e=>[e[0],e[1],e[2],e[3]]),floor:o.enc.floor||undefined,floorRate:o.enc.floor?o.enc.rate:undefined}:null});\n  o.rows.forEach((r,y)=>[...r].forEach((c,x)=>m.cells[y][x]=c));\n  if(o.base){m.base=o.base.map(r=>[...r]);}\n  if(o.region&&o.region<4)m.region=o.region;const f=o.flags||{};['dark','fog','rain','night'].forEach(k=>{if(f[k])m[k]=1});if(f.bike||o.kind==='bike')m.bike=1;if(f.cave||o.kind==='cave')m.cave=1;\n  for(const b of o.blds||[]){m.bld(b.name,b.x,b.y,b.to&&b.to.map?[b.to.map,b.to.x,b.to.y]:null)}\n  for(const ob of o.objs||[])m.objs.push({s:ob.s,x:ob.x,y:ob.y});\n  for(const s of o.signs||[])m.sign(s.x,s.y,s.text||'');\n  for(const it of o.items||[])m.item(it.x,it.y,it.it,it.n||1);\n  (o.npcs||[]).forEach((n,k)=>{const d={id:n.id||o.id+'_n'+k,ch:n.ch,x:n.x,y:n.y,dir:n.dir||'down'};if(n.wander)d.wander=1;if(n.run)d.run=n.run;\n    if(n.trainer){const t=n.trainer;const team=t.team.filter(e=>SP[e[0]]);d.sight=t.sight;d.trainer={name:t.name,team,money:(team.length?team[team.length-1][1]:5)*60,intro:[n.text||'Los geht\\'s!'],post:t.post||'Gut gek\u00e4mpft!'}}\n    else if(!n.run)d.text=n.text||'\u2026';m.npc(d)});\n  for(const w of o.warps||[])if(w.to&&MAPS[w.to])m.warp(w.x,w.y,w.w,w.h,w.to,w.tx,w.ty,w.dir);\n  if(o.start)m.start=o.start;return m}\n";
 function buildObj(forEngine){const o=exportObj();if(forEngine&&hideDeco){o.rows=M.rows.map(r=>r.join(''));delete o.base}return o}
-function sigAll(){return JSON.stringify([M.height,M.cliff,M.rows,M.deco,M.blds,M.objs,M.items,M.signs,M.ground,M.style,M.kind,M.region,M.flags,M.id,hideDeco,M.w,M.h])}
+function sigAll(){return JSON.stringify([M.height,M.cliff,M.tall,M.rows,M.deco,M.blds,M.objs,M.items,M.signs,M.ground,M.style,M.kind,M.region,M.flags,M.id,hideDeco,M.w,M.h])}
 function ensureGM(){const s=sigAll();if(s===GMsig&&GMap)return;GMsig=s;const o=buildObj(true);o.id='__editor';o.warps=[];o.npcs=[];o.enc={list:[]};try{GMap=GW.zmapBuild(o)}catch(e){console.error(e);GMap=null}}
 function chunkSig(cx,cy){const x0=cx*CW-2,x1=cx*CW+CW+2,y0=cy*CHH-3,y1=cy*CHH+CHH+5;let s='';
   for(let y=Math.max(0,y0);y<=Math.min(M.h-1,y1);y++){s+=M.rows[y].slice(Math.max(0,x0),x1+1).join('')+'|'+M.height[y].slice(Math.max(0,x0),x1+1).join('')+'|'+(hideDeco?'':M.deco[y].slice(Math.max(0,x0),x1+1).join(','))+'/'}
@@ -737,11 +780,11 @@ function refreshRight(){const R=$('#right');let h='';
   <div class="row"><label>Region</label><select id="mRegion">${opt([[1,'Veldora'],[2,'Solvaris'],[3,'Utopia'],[4,'Neue Region']],M.region)}</select></div>
   <div class="row"><label>Art</label><select id="mKind">${opt([['town','Stadt'],['route','Route'],['cave','Höhle / Dungeon'],['bike','Radweg'],['sea','Seeroute'],['indoor','Innenraum']],M.kind)}</select></div>
   <div class="row"><label>Grundboden</label><select id="mGround">${opt(Object.keys(DATA.tiles).filter(c=>DATA.tiles[c].img&&!DECO.has(c)).map(c=>[c,tileName(c)]),M.ground)}</select></div>
-  ${M.kind!=='indoor'?`<div class="row"><label>Felsart</label><select id="mCliff" title="Aussehen der Klippenwände der Höhenebene">${opt([['','automatisch'],['erde','Erde & Gras'],['fels','Fels (grau)'],['eis','Eis & Schnee'],['sand','Sandstein']],M.cliff||'')}</select></div>`:''}
+  ${M.kind!=='indoor'?`<div class="row"><label>Felsart</label><select id="mCliff" title="Aussehen der Klippenwände der Höhenebene und der Höhlenwände">${opt([['','automatisch']].concat(CLIFFS),M.cliff||'')}</select></div><div class="row"><label>Hohes Gras</label><select id="mTall" title="Aussehen des hohen Grases">${opt([['','Gras'],['sand','Wüste (Sand)'],['ash','Asche'],['snow','Schnee'],['bog','Moor']],M.tall||'')}</select></div>`:''}
   ${M.kind==='indoor'?`<div class="row"><label>Innenstil</label><select id="mStyle">${opt(DATA.styles,M.style)}</select></div>`:''}
   <div class="row"><label>Musik</label><select id="mMusic">${opt([['','(neuen Track erstellen)']].concat(DATA.music),M.music)}</select></div>
   <div class="row"><label>Kampfbild</label><select id="mBg">${opt(DATA.bgs,M.bg)}</select></div>
-  <div class="row"><label>Besonderes</label>${[['dark','Dunkel'],['fog','Nebel'],['rain','Regen'],['night','Nacht'],['bike','Radpflicht']].map(([k,n])=>`<label style="min-width:0"><input type="checkbox" data-flag="${k}" ${M.flags[k]?'checked':''}> ${n}</label>`).join(' ')}</div>
+  <div class="row"><label>Besonderes</label>${[['dark','Dunkel'],['fog','Nebel'],['rain','Regen'],['night','Nacht'],['bike','Radpflicht'],['heat','Hitze'],['under','Unter Wasser'],['jungle','Dschungellicht'],['dripping','Tropfwasser']].map(([k,n])=>`<label style="min-width:0"><input type="checkbox" data-flag="${k}" ${M.flags[k]?'checked':''}> ${n}</label>`).join(' ')}</div>
   <h3>Wilde Zephis</h3>
   <div class="row"><label>Begegnungsfeld</label><select id="mFloor">${opt([['"','Hohes Gras'],['ĝ','Wolkengras'],[';','Höhlenboden (überall)'],['k','Dunkler Höhlenboden'],['ä','Salzboden'],['ǰ','Dschungelboden'],['','keine']],M.enc.floor)}</select></div>
   <div class="row"><label>Häufigkeit</label><input type="number" id="mRate" step="0.01" min="0" max="1" value="${M.enc.rate}"> <span class="hint">0.10 = jeder 10. Schritt</span></div>
@@ -781,7 +824,7 @@ function bindRight(){const R=$('#right');const ch=(fn)=>e=>{snap();fn(e);draw();
   on('mId','change',e=>{const nid=e.target.value.trim().toLowerCase().replace(/[^a-z0-9_]/g,'_');if(nid&&typeof renameMapId==='function')M.id=renameMapId(M.id,nid);refreshRight();renderTree()});on('mName','change',e=>{M.name=e.target.value;const n=P&&P.mapTree.find(n=>n.id===M.id);if(n)n.name=M.name;renderTree()});
   on('mResize','click',()=>resizeMap(+$('#mW').value,+$('#mH').value));
   on('mRegion','change',e=>M.region=+e.target.value);on('mKind','change',e=>{M.kind=e.target.value;if(M.kind==='indoor'){M.bg='indoor';M.style=M.style||'home'}M.flags.cave=M.kind==='cave';M.flags.bike=M.kind==='bike'||M.flags.bike;refreshRight()});
-  on('mGround','change',e=>{const old=M.ground;M.ground=e.target.value;for(const r of M.rows)for(let i=0;i<r.length;i++)if(r[i]===old)r[i]=M.ground});on('mStyle','change',e=>M.style=e.target.value);on('mCliff','change',e=>M.cliff=e.target.value);on('mMusic','change',e=>M.music=e.target.value);on('mBg','change',e=>M.bg=e.target.value);
+  on('mGround','change',e=>{const old=M.ground;M.ground=e.target.value;for(const r of M.rows)for(let i=0;i<r.length;i++)if(r[i]===old)r[i]=M.ground});on('mStyle','change',e=>M.style=e.target.value);on('mCliff','change',e=>M.cliff=e.target.value);on('mTall','change',e=>{M.tall=e.target.value;if(!M.tall)delete M.tall});on('mMusic','change',e=>M.music=e.target.value);on('mBg','change',e=>M.bg=e.target.value);
   R.querySelectorAll('[data-flag]').forEach(c=>c.addEventListener('change',ch(e=>M.flags[e.target.dataset.flag]=e.target.checked)));
   on('mFloor','change',e=>M.enc.floor=e.target.value);on('mRate','change',e=>M.enc.rate=+e.target.value);on('mNotes','change',e=>M.notes=e.target.value);
   R.querySelectorAll('[data-enc]').forEach(c=>c.addEventListener('change',ch(e=>{const k=+e.target.dataset.enc,f=+e.target.dataset.f;M.enc.list[k][f]=f?+e.target.value:e.target.value})));
@@ -851,7 +894,7 @@ function legacyAuto(a){// Autospeicherstand: interne Struktur (rows+deco als Arr
 // ---------- Auto-Gen: Höhle oder Route, jeweils mit echten Höhen ----------
 let GENO=null;try{GENO=JSON.parse(localStorage.getItem('zephira_editor_gen')||'null')}catch(e){}
 GENO=Object.assign({type:'cave',id:'hoehle_neu',name:'Neue Höhle',w:40,h:34,levels:2,step:1,exit:'top',branches:3,size:2,deco:1,theme:'normal',water:true,showPath:true,dark:false,
-  bridge:true,ledges:true,mesas:2,grass:1,forest:'ƒ',cliff:'',items:'Trank, Supertrank, Sphäre, Fluchtseil',seed:Math.floor(Math.random()*1e6)},GENO||{});
+  bridge:true,ledges:true,mesas:2,grass:1,biome:'stein',rbiome:'gras',cliff:'',items:'Trank, Supertrank, Sphäre, Fluchtseil',seed:Math.floor(Math.random()*1e6)},GENO||{});
 function openGen(){const o=GENO;const cave=o.type!=='route';modal(`<h3>🪄 Karte automatisch erzeugen</h3>
   <div class="row"><label>Art</label><select id="gType">${opt([['cave','Höhle / Dungeon'],['route','Route (draußen)']],o.type)}</select></div>
   <p class="hint" style="margin:0 0 8px">${cave?'Höhle mit Ebenen auf echten Höhen: Klippenwände mit Treppen am Hauptweg, Sprungkanten als Abkürzung nach unten, Seitengänge mit Items und Deko.':'Route mit Geländestufen: Klippen quer zur Route (Treppen am Weg, Sprungkanten als Abkürzung), seitliche Plateaus mit Seitentreppe und Item, optional eine Schlucht mit Hochbrücke, Waldrand und hohem Gras.'} Danach kannst du alles frei nacharbeiten – die Höhen siehst und bearbeitest du im Tab „Höhen“.</p>
@@ -863,13 +906,13 @@ function openGen(){const o=GENO;const cave=o.type!=='route';modal(`<h3>🪄 Kart
   <div class="row"><label style="min-width:0"><input type="checkbox" id="gBr" ${o.bridge?'checked':''}> Schlucht mit Hochbrücke</label> <label style="min-width:0"><input type="checkbox" id="gLe" ${o.ledges?'checked':''}> Sprungkanten</label></div>
   <div class="row"><label>Plateaus</label><input type="range" id="gM" min="0" max="5" value="${o.mesas}"><span id="gMv">${o.mesas}</span></div>
   <div class="row"><label>Hohes Gras</label><input type="range" id="gG" min="0" max="2.5" step="0.25" value="${o.grass}"><span id="gGv">${o.grass}</span></div>
-  <div class="row"><label>Wald</label><select id="gF">${opt([['ƒ','Laubwald'],['ƭ','Tannenwald'],['ǩ','Schneewald'],['ɱ','Dschungel'],['ƙ','Kirschhain']],o.forest)}</select></div>`}
+  `}
+  <div class="row"><label>Biom</label><select id="gBio">${opt(biomeOpts(cave?'cave':'route'),cave?o.biome:o.rbiome)}</select></div>
   <div class="row"><label>Ausgang</label><select id="gExit">${opt([['top','oben'],['left','links'],['right','rechts']],o.exit)}</select></div>
   ${cave?`<div class="row"><label>Seitengänge</label><input type="range" id="gB" min="0" max="6" value="${o.branches}"><span id="gBv">${o.branches}</span></div>
   <div class="row"><label>Nebenhöhlen</label><input type="range" id="gS" min="0" max="5" value="${o.size}"><span id="gSv">${o.size}</span></div>`:''}
   <div class="row"><label>Deko-Dichte</label><input type="range" id="gD" min="0" max="2.5" step="0.25" value="${o.deco}"><span id="gDv">${o.deco}</span></div>
-  ${cave?`<div class="row"><label>Stil</label><select id="gT">${opt([['normal','Tropfsteine & Felsen'],['kristall','Kristallhöhle'],['pilz','Pilzgrotte'],['eis','Eishöhle']],o.theme)}</select></div>`:
-  `<div class="row"><label>Felsart</label><select id="gC">${opt([['','automatisch'],['erde','Erde & Gras'],['fels','Fels (grau)'],['eis','Eis & Schnee'],['sand','Sandstein']],o.cliff)}</select></div>`}
+  <div class="row"><label>Felsart</label><select id="gC">${opt([['','passend zum Biom']].concat(CLIFFS),o.cliff)}</select></div>
   <div class="row">${cave?`<label style="min-width:0"><input type="checkbox" id="gWa" ${o.water?'checked':''}> Höhlenseen</label> `:''}<label style="min-width:0"><input type="checkbox" id="gP" ${o.showPath?'checked':''}> Weg sichtbar</label> ${cave?`<label style="min-width:0"><input type="checkbox" id="gDk" ${o.dark?'checked':''}> Dunkel</label>`:''}</div>
   <div class="row"><label>Items</label><input type="text" id="gI" value="${esc(o.items)}" list="dlItems"></div>
   <div class="row"><label>Zufallszahl</label><input type="number" id="gSeed" value="${o.seed}" style="width:110px"><button id="gRnd" title="Neue Zufallszahl">🎲</button></div>
@@ -879,20 +922,23 @@ function openGen(){const o=GENO;const cave=o.type!=='route';modal(`<h3>🪄 Kart
   const val=(id,f)=>{const el=$('#'+id);return el?f(el):undefined};
   const read=()=>{const t=$('#gType').value;const n={type:t,id:$('#gId').value.trim().toLowerCase().replace(/[^a-z0-9_]/g,'_')||(t==='route'?'route':'hoehle'),name:$('#gName').value,
       w:Math.max(24,Math.min(120,+$('#gW').value)),h:Math.max(20,Math.min(120,+$('#gH').value)),levels:+$('#gL').value,exit:$('#gExit').value,deco:+$('#gD').value,showPath:$('#gP').checked,items:$('#gI').value,seed:+$('#gSeed').value};
-    for(const [k,id,f] of [['step','gStep',e=>+e.value],['branches','gB',e=>+e.value],['size','gS',e=>+e.value],['theme','gT',e=>e.value],['water','gWa',e=>e.checked],['dark','gDk',e=>e.checked],
-      ['bridge','gBr',e=>e.checked],['ledges','gLe',e=>e.checked],['mesas','gM',e=>+e.value],['grass','gG',e=>+e.value],['forest','gF',e=>e.value],['cliff','gC',e=>e.value]]){const v=val(id,f);if(v!==undefined)n[k]=v}
+    for(const [k,id,f] of [['step','gStep',e=>+e.value],['branches','gB',e=>+e.value],['size','gS',e=>+e.value],['gbio','gBio',e=>e.value],['water','gWa',e=>e.checked],['dark','gDk',e=>e.checked],
+      ['bridge','gBr',e=>e.checked],['ledges','gLe',e=>e.checked],['mesas','gM',e=>+e.value],['grass','gG',e=>+e.value],['cliff','gC',e=>e.value]]){const v=val(id,f);if(v!==undefined)n[k]=v}
+    if(n.gbio){if(t==='route')n.rbiome=n.gbio;else n.biome=n.gbio;delete n.gbio}
     Object.assign(GENO,n);try{localStorage.setItem('zephira_editor_gen',JSON.stringify(GENO))}catch(e){}};
   $('#gType').onchange=()=>{read();const t=GENO.type;if(t==='route'&&GENO.id.startsWith('hoehle')){GENO.id='route_neu';GENO.name='Neue Route';GENO.w=40;GENO.h=56;GENO.levels=2}if(t==='cave'&&GENO.id.startsWith('route')){GENO.id='hoehle_neu';GENO.name='Neue Höhle';GENO.w=40;GENO.h=34;GENO.levels=Math.max(1,GENO.levels)}openGen()};
   $('#gOk').onclick=()=>{read();runGen()};$('#gAgain').onclick=()=>{$('#gSeed').value=Math.floor(Math.random()*1e6);read();runGen()}}
 function runGen(){const o=GENO;const items=o.items.split(',').map(s=>s.trim()).filter(s=>DATA.items.includes(s)||DATA.keyitems.includes(s));const its=items.length?items:['Trank'];
   if(undo.length||dirty)snap();const keepTest=M.test;let g,seed=o.seed,tries=0;
-  if(o.type==='route'){do{g=genRouteH({w:o.w,h:o.h,levels:o.levels,exit:o.exit,bridge:o.bridge,ledges:o.ledges,mesas:o.mesas,grass:o.grass,forest:o.forest,deco:o.deco,showPath:o.showPath,cliff:o.cliff,seed,items:its});if(!g.ok)seed=(seed*7+13)%1000000}while(!g.ok&&++tries<12);
-    M=blank({id:o.id,name:o.name,kind:'route',w:o.w,h:o.h,region:M.region||4,ground:'.'});M.bg=o.forest==='ǩ'?'snow':'meadow';M.enc.floor='"';M.enc.rate=.1}
-  else{g=genCaveH({w:o.w,h:o.h,levels:o.levels,step:o.step,exit:o.exit,branches:o.branches,size:o.size,deco:o.deco,theme:o.theme,water:o.water,showPath:o.showPath,seed,items:its});
-    M=blank({id:o.id,name:o.name,kind:'cave',w:o.w,h:o.h,region:M.region||4,ground:g.floor||'k'});M.bg='cave';M.flags.cave=true;M.flags.dark=!!o.dark;M.enc.floor=g.floor||'k';M.enc.rate=.06}
-  M.rows=g.rows;M.deco=g.deco;M.height=g.height;M.cliff=g.cliff||'';M.items=g.items;M.warps=g.warps;M.start=g.start;M.test=keepTest||M.test;
-  M.notes=(M.notes||'')+(o.type==='route'?`Automatisch erzeugt (Route, ${o.levels} Klippenstufe${o.levels===1?'':'n'}${o.bridge?', Schlucht mit Hochbrücke':''}, Zufallszahl ${seed}). Eingang unten, Ausgang ${({top:'oben',left:'links',right:'rechts'})[o.exit]}.`
-    :`Automatisch erzeugt (Höhle, ${o.levels} Ebene${o.levels>1?'n':''}, Stufenhöhe ${o.step||1}, Zufallszahl ${seed}). Eingang unten, Ausgang ${({top:'oben',left:'links',right:'rechts'})[o.exit]}.`);
+  const B=BIOMES[o.type==='route'?o.rbiome:o.biome]||BIOMES[o.type==='route'?'gras':'stein'];
+  if(o.type==='route'){do{g=genRouteH({w:o.w,h:o.h,levels:o.levels,exit:o.exit,bridge:o.bridge,ledges:o.ledges,mesas:o.mesas,grass:o.grass,biome:o.rbiome,deco:o.deco,showPath:o.showPath,seed,items:its});if(!g.ok)seed=(seed*7+13)%1000000}while(!g.ok&&++tries<12);
+    M=blank({id:o.id,name:o.name,kind:'route',w:o.w,h:o.h,region:M.region||4,ground:B.floor});M.enc.floor='"';M.enc.rate=.1}
+  else{g=genCaveH({w:o.w,h:o.h,levels:o.levels,step:o.step,exit:o.exit,branches:o.branches,size:o.size,deco:o.deco,biome:o.biome,water:o.water,showPath:o.showPath,seed,items:its});
+    M=blank({id:o.id,name:o.name,kind:'cave',w:o.w,h:o.h,region:M.region||4,ground:B.floor});M.flags.cave=true;M.flags.dark=!!o.dark;M.enc.floor=B.enc||B.floor;M.enc.rate=.06}
+  M.bg=B.bg;if(B.tall)M.tall=B.tall;for(const k in (B.flags||{}))M.flags[k]=true;
+  M.rows=g.rows;M.deco=g.deco;M.height=g.height;M.cliff=o.cliff||B.cliff||'';M.items=g.items;M.warps=g.warps;M.start=g.start;M.test=keepTest||M.test;
+  M.notes=(M.notes||'')+(o.type==='route'?`Automatisch erzeugt (Route, Biom ${B.n}, ${o.levels} Klippenstufe${o.levels===1?'':'n'}${o.bridge?', Schlucht mit Hochbrücke':''}, Zufallszahl ${seed}). Eingang unten, Ausgang ${({top:'oben',left:'links',right:'rechts'})[o.exit]}.`
+    :`Automatisch erzeugt (Höhle, Biom ${B.n}, ${o.levels} Ebene${o.levels>1?'n':''}, Stufenhöhe ${o.step||1}, Zufallszahl ${seed}). Eingang unten, Ausgang ${({top:'oben',left:'links',right:'rechts'})[o.exit]}.`);
   picked=null;dirty=true;refreshRight();centerCam();draw();autosave();$('#stSave').textContent=(o.type==='route'?'Route':'Höhle')+' erzeugt – Zufallszahl '+seed+(o.type==='route'&&g&&!g.ok?' (⚠ Ausgang nicht erreichbar – bitte nacharbeiten)':'')}
 
 // =====================================================================
